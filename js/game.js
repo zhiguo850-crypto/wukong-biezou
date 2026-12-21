@@ -165,8 +165,8 @@
 
   function placeStarter(side) {
     const spots = side.id === "player"
-      ? [[3, 1, "gun"], [4, 2, "gong"], [3, 3, "qiang"]]
-      : [[4, 1, "gun"], [3, 2, "dao"], [4, 3, "gong"]];
+      ? [[3, 1, "gun"], [4, 2, "gong"], [3, 3, "qiang"], [2, 2, "dao"]]
+      : [[4, 1, "gun"], [3, 2, "dao"], [4, 3, "gong"], [5, 2, "qiang"]];
     spots.forEach((s) => {
       addUnit(side, { kind: "soldier", key: s[2], char: D.SOLDIERS[s[2]].char, level: 1 }, s[0], s[1]);
     });
@@ -465,18 +465,32 @@
     if (side.id === "player") showToast("已弃入砚台");
   }
 
+  function cellW(col) {
+    return (col === 0 || col === D.COLS - 1) ? layout.pathW : layout.cs;
+  }
+
   function cellCenter(sideId, col, row) {
     const o = cellOrigin(sideId, col, row);
-    return { x: o.x + layout.cs / 2, y: o.y + layout.cs / 2 };
+    return { x: o.x + cellW(col) / 2, y: o.y + layout.cs / 2 };
   }
 
   function cellOrigin(sideId, col, row) {
+    const cs = layout.cs;
+    let x;
+    if (col === 0) x = layout.ox;
+    else if (col === D.COLS - 1) x = layout.ox + layout.boardW - layout.pathW;
+    else {
+      const idx = col - 1;
+      x = layout.ox + layout.pathW + layout.gap;
+      x += idx * (cs + layout.gap);
+      if (idx >= 2) x += layout.clusterGap;
+      if (idx >= 4) x += layout.clusterGap;
+    }
     const rr = sideId === "player" ? row : (D.ROWS - 1 - row);
     const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
-    return {
-      x: layout.ox + col * layout.cs,
-      y: oy + rr * layout.cs,
-    };
+    let y = oy + rr * (cs + layout.gap);
+    if (rr >= 4) y += layout.bottomGap;
+    return { x: x, y: y };
   }
 
   function unitCenter(side, unit) {
@@ -648,7 +662,7 @@
       spawnEnemy({
         hp: spec.hp, speed: spec.speed, boss: spec.boss, path: spec.path, reward: spec.reward,
       }, "foe");
-      state.spawnTimer = state.wave >= 8 ? 0.48 : 0.62;
+      state.spawnTimer = state.wave >= 8 ? 0.42 : 0.55;
     }
 
     state.enemies.forEach((enemy) => {
@@ -1031,22 +1045,37 @@
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cs = Math.floor(Math.min((w - 8) / D.COLS, (h - 18) / (D.ROWS * 2 + 0.7)));
-    const gridW = D.COLS * cs;
-    const gridH = D.ROWS * cs;
-    const river = Math.max(16, Math.floor(cs * 0.62));
-    const totalH = gridH * 2 + river;
+    const gap = 2;
+    const clusterGap = 12;
+    const bottomGap = 10;
+    const pathW0 = 28;
+    const cs = Math.floor(Math.min(
+      (w - 10 - pathW0 * 2 - gap * 5 - clusterGap * 2) / 6,
+      (h - 16 - gap * 8 - bottomGap * 2) / (D.ROWS * 2)
+    ));
+    const tile = Math.max(22, cs);
+    const pathW = Math.max(24, Math.floor(tile * 0.78));
+    const boardW = pathW * 2 + tile * 6 + gap * 5 + clusterGap * 2;
+    const halfH = tile * D.ROWS + gap * (D.ROWS - 1) + bottomGap;
+    const river = Math.max(18, Math.floor(tile * 0.7));
+    const totalH = halfH * 2 + river;
     layout = {
       w: w,
       h: h,
-      cs: Math.max(22, cs),
-      ox: Math.floor((w - gridW) / 2),
+      cs: tile,
+      gap: gap,
+      clusterGap: clusterGap,
+      bottomGap: bottomGap,
+      pathW: pathW,
+      boardW: boardW,
+      halfH: halfH,
+      ox: Math.floor((w - boardW) / 2),
       oppOy: Math.floor((h - totalH) / 2),
       riverY: 0,
       playerOy: 0,
       riverH: river,
     };
-    layout.riverY = layout.oppOy + gridH;
+    layout.riverY = layout.oppOy + halfH;
     layout.playerOy = layout.riverY + river;
   }
 
@@ -1062,53 +1091,78 @@
   }
 
   function drawBackground() {
-    const g = ctx.createLinearGradient(0, 0, 0, layout.h);
-    g.addColorStop(0, "#e7e2c6");
-    g.addColorStop(1, "#ddd4b0");
-    ctx.fillStyle = g;
+    ctx.fillStyle = "#cfc6a0";
     ctx.fillRect(0, 0, layout.w, layout.h);
+    ctx.fillStyle = "rgba(120, 132, 84, 0.16)";
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.ellipse(20 + i * 58, 10 + (i % 3) * 6, 28, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-    ctx.fillStyle = "rgba(120, 140, 90, 0.18)";
-    ctx.beginPath();
-    ctx.moveTo(0, layout.h * 0.08);
-    ctx.quadraticCurveTo(layout.w * 0.25, layout.h * 0.02, layout.w * 0.5, layout.h * 0.07);
-    ctx.quadraticCurveTo(layout.w * 0.78, layout.h * 0.12, layout.w, layout.h * 0.05);
-    ctx.lineTo(layout.w, 0);
-    ctx.lineTo(0, 0);
+  function drawPlayfield(sideId) {
+    const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
+    const x = layout.ox;
+    const y = oy - 3;
+    const w = layout.boardW;
+    const h = layout.halfH + 6;
+    roundRect(x - 2, y, w + 4, h, 8);
+    ctx.fillStyle = "#e4d7b4";
     ctx.fill();
+    ctx.strokeStyle = "rgba(90, 74, 42, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    ctx.fillStyle = "#9aaf78";
-    ctx.fillRect(0, 0, layout.w, 8);
-    ctx.fillRect(0, layout.h - 8, layout.w, 8);
+    // darker edge paths
+    ctx.fillStyle = "#b7a57a";
+    ctx.fillRect(x, oy, layout.pathW, layout.halfH);
+    ctx.fillRect(x + layout.boardW - layout.pathW, oy, layout.pathW, layout.halfH);
+
+    // parchment pads under each tile cluster
+    const clusters = [
+      [1, 2, 0, 3],
+      [3, 4, 0, 3],
+      [5, 6, 0, 3],
+      [1, 6, 4, 4],
+    ];
+    clusters.forEach((cl) => {
+      const a = cellOrigin(sideId, cl[0], cl[2]);
+      const b = cellOrigin(sideId, cl[1], cl[3]);
+      const left = Math.min(a.x, b.x) - 3;
+      const top = Math.min(a.y, b.y) - 3;
+      const right = Math.max(a.x, b.x) + layout.cs + 3;
+      const bot = Math.max(a.y, b.y) + layout.cs + 3;
+      roundRect(left, top, right - left, bot - top, 6);
+      ctx.fillStyle = "rgba(244, 236, 210, 0.72)";
+      ctx.fill();
+    });
   }
 
   function drawSide(side) {
+    drawPlayfield(side.id);
     for (let r = 0; r < D.ROWS; r++) {
-      for (let c = 0; c < D.COLS; c++) {
+      for (let c = D.GRID_C0; c <= D.GRID_C1; c++) {
         const cell = side.cells[r][c];
         const o = cellOrigin(side.id, c, r);
         const cs = layout.cs;
-        if (cell.path) {
-          ctx.fillStyle = "#c4b48a";
-          ctx.fillRect(o.x, o.y, cs, cs);
-          ctx.fillStyle = "rgba(90, 70, 40, 0.12)";
-          ctx.fillRect(o.x + 3, o.y + cs * 0.45, cs - 6, 2);
-        } else if (cell.locked) {
-          ctx.fillStyle = "#8fa56e";
-          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+        if (cell.locked) {
+          roundRect(o.x + 1, o.y + 1, cs - 2, cs - 2, 4);
+          ctx.fillStyle = "#8eaa6c";
           ctx.fill();
-          ctx.strokeStyle = "rgba(50, 70, 40, 0.35)";
+          ctx.strokeStyle = "rgba(50, 70, 40, 0.4)";
+          ctx.lineWidth = 1;
           ctx.stroke();
-          ctx.fillStyle = "rgba(236, 244, 214, 0.9)";
+          ctx.fillStyle = "rgba(236, 244, 214, 0.95)";
           ctx.font = "700 " + Math.floor(cs * 0.42) + "px " + FONT;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText("+", o.x + cs / 2, o.y + cs / 2 + 1);
-        } else {
-          ctx.fillStyle = "#d5ddb8";
-          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+        } else if (!cell.uid) {
+          roundRect(o.x + 1, o.y + 1, cs - 2, cs - 2, 4);
+          ctx.fillStyle = "#f3ead2";
           ctx.fill();
-          ctx.strokeStyle = "rgba(90, 110, 70, 0.35)";
+          ctx.strokeStyle = "rgba(110, 96, 64, 0.35)";
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -1119,22 +1173,14 @@
       if (drag && drag.kind === "board" && drag.uid === unit.uid) return;
       drawUnit(side, unit);
     });
-    // paths sit above the paper but under units already drawn; redraw path ink after tiles
-    for (let r = 0; r < D.ROWS; r++) {
-      [0, D.COLS - 1].forEach((c) => {
-        const o = cellOrigin(side.id, c, r);
-        ctx.fillStyle = "rgba(120, 104, 70, 0.08)";
-        ctx.fillRect(o.x + 2, o.y + 2, layout.cs - 4, layout.cs - 4);
-      });
-    }
 
     drawBase(side);
     if (state.time < side.speedUntil) {
       const p = cellCenter(side.id, 3, 1);
-      ctx.fillStyle = "#3f8f62";
+      ctx.fillStyle = "#2f7a52";
       ctx.font = "700 12px " + FONT;
       ctx.textAlign = "center";
-      ctx.fillText("加速", p.x, p.y - layout.cs * 0.7);
+      ctx.fillText("加速", p.x, p.y - layout.cs * 0.72);
     }
   }
 
@@ -1148,55 +1194,77 @@
         ]
       : [{ col: unit.col, row: unit.row, char: unit.char }];
 
+    if (unit.kind === "general") {
+      const a = cellOrigin(side.id, unit.col, unit.row);
+      const b = cellOrigin(side.id, unit.col2, unit.row2);
+      const x = Math.min(a.x, b.x) + 1;
+      const y = Math.min(a.y, b.y) + 1;
+      const w = Math.abs(b.x - a.x) + cs - 2;
+      const h = Math.abs(b.y - a.y) + cs - 2;
+      const g = D.GENERALS[unit.key];
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+      roundRect(x, y, w, h, 5);
+      ctx.fillStyle = "#fff8ea";
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = g.color;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     parts.forEach((part, idx) => {
       const o = cellOrigin(side.id, part.col, part.row);
-      const x = o.x + 3;
-      const y = o.y + 3;
-      const w = cs - 6;
-      const h = cs - 6;
+      const x = o.x + 1;
+      const y = o.y + 1;
+      const w = cs - 2;
+      const h = cs - 2;
       ctx.save();
       ctx.translate(x + w / 2, y + h / 2);
       ctx.scale(scale, scale);
       ctx.translate(-(x + w / 2), -(y + h / 2));
 
       let fill = "#fffaf0";
-      let stroke = "#6d6754";
-      let ink = "#24261f";
+      let stroke = "#5c5646";
+      let ink = "#1e1c16";
       if (unit.kind === "frag") {
-        fill = "#fff4cc";
-        stroke = "#b8860b";
+        fill = "#fff6d4";
+        stroke = "#a67c12";
         ink = "#8a5a10";
       } else if (unit.kind === "general") {
-        const g = D.GENERALS[unit.key];
-        fill = "#fff8e8";
-        stroke = g.color;
-        ink = g.color;
+        fill = "rgba(255, 248, 234, 0.15)";
+        stroke = "rgba(0,0,0,0)";
+        ink = D.GENERALS[unit.key].color;
       }
-      roundRect(x, y, w, h, 6);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = unit.kind === "general" ? 2.4 : 1.6;
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
+      if (unit.kind !== "general") {
+        roundRect(x, y, w, h, 4);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
 
       ctx.fillStyle = ink;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "800 " + Math.floor(cs * 0.5) + "px " + FONT;
+      ctx.font = "800 " + Math.floor(cs * 0.52) + "px " + FONT;
       ctx.fillText(part.char, x + w / 2, y + h / 2 + 1);
 
       if (idx === parts.length - 1 && unit.kind !== "frag") {
-        ctx.fillStyle = "#5a4a20";
+        ctx.fillStyle = unit.kind === "general" ? D.GENERALS[unit.key].color : "#5a4a20";
         ctx.font = "800 " + Math.max(9, Math.floor(cs * 0.22)) + "px " + FONT;
         ctx.textAlign = "right";
-        ctx.fillText(String(unit.level), x + w - 3, y + 9);
+        ctx.fillText(String(unit.level), x + w - 2, y + 8);
       }
 
       if (idx === 0 && unit.sleep && unit.kind !== "frag") {
         ctx.fillStyle = "#6a7a88";
-        ctx.font = "800 " + Math.max(10, Math.floor(cs * 0.28)) + "px " + FONT;
+        ctx.font = "800 " + Math.max(10, Math.floor(cs * 0.26)) + "px " + FONT;
         ctx.textAlign = "left";
-        ctx.fillText("Z", x + 2, y + 2);
+        ctx.fillText("Z", x + w - 1, y - 1);
       }
       ctx.restore();
     });
@@ -1207,30 +1275,38 @@
     const cs = layout.cs;
     const ratio = Math.max(0, side.hp / side.maxHp);
     const danger = side.hp / side.maxHp <= 0.4 || side.hurt > 0;
-    const hx = side.id === "player" ? p.x : p.x;
-    const hy = side.id === "player"
-      ? (layout.playerOy + D.ROWS * layout.cs + 2)
-      : (layout.oppOy - 2);
+    // small illustrated tree / shrine
+    ctx.fillStyle = "#6a4a28";
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 12);
+    ctx.fillStyle = side.id === "player" ? "#6f8f52" : "#c47a62";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - 8, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f0d2a0";
+    ctx.fillRect(p.x - 6, p.y + 6, 12, 6);
+
+    const hx = p.x;
+    const hy = p.y - 20;
     ctx.fillStyle = "#e23b45";
     ctx.beginPath();
     ctx.moveTo(hx, hy + 5);
-    ctx.bezierCurveTo(hx - 8, hy - 2, hx - 7, hy - 9, hx, hy - 4);
-    ctx.bezierCurveTo(hx + 7, hy - 9, hx + 8, hy - 2, hx, hy + 5);
+    ctx.bezierCurveTo(hx - 7, hy - 2, hx - 6, hy - 8, hx, hy - 3);
+    ctx.bezierCurveTo(hx + 6, hy - 8, hx + 7, hy - 2, hx, hy + 5);
     ctx.fill();
-    const bw = cs * 1.15;
-    const bx = side.id === "player" ? hx - bw - 10 : hx + 10;
-    const by = hy - 3;
-    ctx.fillStyle = "rgba(40, 30, 24, 0.45)";
-    roundRect(bx, by, bw, 7, 3);
+    const bw = cs * 1.05;
+    const bx = side.id === "player" ? hx - bw - 8 : hx + 8;
+    const by = hy - 2;
+    ctx.fillStyle = "rgba(40, 30, 24, 0.4)";
+    roundRect(bx, by, bw, 5, 2);
     ctx.fill();
     ctx.fillStyle = danger ? "#e25b4a" : "#7dcea0";
-    roundRect(bx, by, Math.max(0, bw * ratio), 7, 3);
+    roundRect(bx, by, Math.max(0, bw * ratio), 5, 2);
     ctx.fill();
     if (danger) {
       ctx.fillStyle = "#d23b3b";
-      ctx.font = "800 13px " + FONT;
+      ctx.font = "800 12px " + FONT;
       ctx.textAlign = "center";
-      ctx.fillText("危机", hx, hy + (side.id === "player" ? -14 : 18));
+      ctx.fillText("危机", hx, hy - 10);
     }
   }
 
@@ -1240,8 +1316,8 @@
     const bob = Math.sin(state.time * 8 + enemy.id) * 1.2;
     ctx.save();
     ctx.translate(p.x, p.y + bob);
-    ctx.fillStyle = enemy.flash > 0 ? "#fff" : (enemy.boss ? "#6a4030" : "#5c5648");
-    ctx.font = "800 " + Math.floor(cs * (enemy.boss ? 0.52 : 0.42)) + "px " + FONT;
+    ctx.fillStyle = enemy.flash > 0 ? "#fff" : (enemy.boss ? "#6a4030" : "#4a4438");
+    ctx.font = "800 " + Math.floor(cs * (enemy.boss ? 0.5 : 0.46)) + "px " + FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(enemy.boss ? "猿" : "猴", 0, 0);
@@ -1254,6 +1330,25 @@
     ctx.restore();
   }
 
+  function drawRiver() {
+    const y = layout.riverY;
+    const h = layout.riverH;
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, "#8fd4cf");
+    g.addColorStop(0.5, "#6fbfba");
+    g.addColorStop(1, "#8fd4cf");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, layout.w, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 0; x < layout.w; x += 16) {
+      ctx.moveTo(x, y + h * 0.45);
+      ctx.quadraticCurveTo(x + 8, y + h * 0.25, x + 16, y + h * 0.45);
+    }
+    ctx.stroke();
+  }
+
   function drawPreview() {
     const fake = makeSide("player");
     const foe = makeSide("foe");
@@ -1261,8 +1356,7 @@
     const saved = state;
     state = { time: 0, player: fake, foe: foe, enemies: [], shots: [], fx: [], floaters: [] };
     drawSide(foe);
-    ctx.fillStyle = "#7ec8c4";
-    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
+    drawRiver();
     drawSide(fake);
     state = saved;
   }
@@ -1277,10 +1371,7 @@
     }
 
     drawSide(state.foe);
-    ctx.fillStyle = "#7ec8c4";
-    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
-    ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(0, layout.riverY + 2, layout.w, 2);
+    drawRiver();
     drawSide(state.player);
 
     state.enemies.forEach(drawEnemy);
@@ -1389,12 +1480,16 @@
   function cellFromCanvas(x, y) {
     if (!layout || !state) return null;
     const trySide = (sideId) => {
-      const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
-      const col = Math.floor((x - layout.ox) / layout.cs);
-      const visRow = Math.floor((y - oy) / layout.cs);
-      if (col < 0 || col >= D.COLS || visRow < 0 || visRow >= D.ROWS) return null;
-      const row = sideId === "player" ? visRow : (D.ROWS - 1 - visRow);
-      return { side: sideId, col: col, row: row };
+      for (let r = 0; r < D.ROWS; r++) {
+        for (let c = 0; c < D.COLS; c++) {
+          const o = cellOrigin(sideId, c, r);
+          const w = cellW(c);
+          if (x >= o.x && x <= o.x + w && y >= o.y && y <= o.y + layout.cs) {
+            return { side: sideId, col: c, row: r };
+          }
+        }
+      }
+      return null;
     };
     return trySide("player") || trySide("foe");
   }

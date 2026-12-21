@@ -5,20 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#d9d3b4" />
+  <meta name="theme-color" content="#cfc6a0" />
   <title>花果山</title>
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNkN2QxYjAiLz4KICA8Y2lyY2xlIGN4PSI0NiIgY3k9IjE4IiByPSI5IiBmaWxsPSIjZjBiN2IwIi8+CiAgPHBhdGggZD0iTTYgNDYgQzE2IDM2IDI2IDUwIDM4IDQwIEM0NiAzNCA1NCA0MiA2MCAzOCBMNjAgNTggTDYgNTggWiIgZmlsbD0iIzhhYTU2YSIvPgogIDx0ZXh0IHg9IjEwIiB5PSI0MCIgZmlsbD0iIzJjMzMyNCIgZm9udC1zaXplPSIyNiIgZm9udC13ZWlnaHQ9IjcwMCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiPuWxsTwvdGV4dD4KPC9zdmc+Cg==" type="image/svg+xml" />
   <style>
 :root {
-  --paper: #e7e1c8;
-  --paper-deep: #d5cfb0;
-  --ink: #2a2c24;
-  --ink-soft: #5c614f;
-  --grid: #b7c49a;
-  --grid-line: #8ea072;
-  --river: #7ec8c4;
-  --gold: #e2b84a;
-  --cinnabar: #c4453c;
+  --paper: #efe6cc;
+  --ink: #2c281c;
+  --olive: #c9c09a;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   font-family: "WenQuanYi Micro Hei", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
@@ -29,7 +23,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: #cfc8a8;
+  background: #b7b089;
   color: var(--ink);
   overflow: hidden;
   user-select: none;
@@ -37,10 +31,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-body {
-  display: flex;
-  justify-content: center;
-}
+body { display: flex; justify-content: center; }
 
 #app {
   position: relative;
@@ -50,14 +41,44 @@ body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(120% 40% at 50% 0%, #f3eed8 0%, transparent 55%),
-    linear-gradient(180deg, #e4dfc4 0%, #ddd6b6 48%, #d4cba8 100%);
+  background: #cfc6a0;
   overflow: hidden;
   touch-action: none;
 }
 
+.hills {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 118px;
+  pointer-events: none;
+  background:
+    radial-gradient(120px 54px at 8% 86%, rgba(78, 112, 64, 0.72), transparent 72%),
+    radial-gradient(140px 60px at 30% 74%, rgba(96, 128, 74, 0.62), transparent 74%),
+    radial-gradient(160px 68px at 54% 66%, rgba(118, 146, 86, 0.5), transparent 76%),
+    radial-gradient(130px 56px at 78% 76%, rgba(88, 120, 68, 0.64), transparent 74%),
+    radial-gradient(90px 42px at 98% 88%, rgba(74, 106, 60, 0.7), transparent 72%),
+    linear-gradient(180deg, #ddd6b4 0%, #cfc6a0 100%);
+  z-index: 0;
+}
+
+.hills::before,
+.hills::after {
+  content: "";
+  position: absolute;
+  bottom: 18px;
+  width: 28px;
+  height: 40px;
+  background:
+    radial-gradient(circle at 50% 30%, #6f8f52 0 7px, transparent 8px),
+    linear-gradient(#6a5434, #6a5434) 8px 12px / 3px 16px no-repeat;
+}
+
+.hills::before { left: 18%; box-shadow: 46px 6px 0 -2px transparent; }
+.hills::after { right: 16%; }
+
 .hidden { display: none !important; }
+
+#topbar, #stage, #tray-wrap, #actions, #items { position: relative; z-index: 1; }
 
 #topbar {
   flex: 0 0 auto;
@@ -65,76 +86,67 @@ body {
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
   gap: 4px;
-  padding: calc(6px + var(--safe-top)) 8px 2px;
-  min-height: 72px;
+  padding: calc(6px + var(--safe-top)) 8px 4px;
+  min-height: 86px;
 }
 
-.top-left, .top-right {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
+.top-left, .top-right { display: flex; flex-direction: column; gap: 4px; }
 .top-left { align-items: flex-start; }
 .top-right { align-items: flex-end; }
 
-.pause-btn, .tog {
-  border: 2px solid #6d735c;
-  background: #eef3df;
-  color: #3d4634;
-  border-radius: 10px;
-  font-weight: 700;
+.pause-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #5d6a4c;
+  background: radial-gradient(circle at 35% 30%, #e7f0d4, #b7c99a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
 }
 
-.pause-btn {
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
-  letter-spacing: -1px;
+.pause-btn span {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: #3d4a32;
 }
 
 .mech {
   display: flex;
   flex-direction: column;
   line-height: 1.05;
-  background: #3f4638;
+  background: #3a4034;
   color: #f4efd8;
-  border-radius: 6px;
+  border-radius: 7px;
   padding: 3px 7px 4px;
   font-size: 10px;
 }
 
-.mech b {
-  font-size: 12px;
-  color: #f0d27a;
-  font-weight: 700;
-}
+.mech b { font-size: 12px; color: #f0d27a; font-weight: 700; }
 
 .peach-box {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgba(40, 36, 28, 0.78);
+  background: rgba(36, 32, 24, 0.82);
   color: #ffe7a0;
   border-radius: 999px;
   padding: 2px 8px 2px 4px;
-  min-width: 52px;
+  min-width: 54px;
 }
 
 .peach-box b { font-size: 15px; }
-
 .peach-box.bump { animation: bump 0.28s ease; }
-
-@keyframes bump {
-  50% { transform: scale(1.08); }
-}
+@keyframes bump { 50% { transform: scale(1.08); } }
 
 .peach-ico {
   width: 16px;
   height: 16px;
   border-radius: 50% 50% 46% 46%;
   background: radial-gradient(circle at 35% 30%, #ffd0c8, #f0a0a4 55%, #e07a86);
-  box-shadow: inset -2px -2px 0 rgba(160, 60, 70, 0.25);
   display: inline-block;
   position: relative;
 }
@@ -153,24 +165,21 @@ body {
 .peach-ico.sm { width: 13px; height: 13px; }
 .peach-ico.sm::after { left: 5px; width: 5px; height: 4px; }
 
-.top-center {
-  text-align: center;
-  padding-top: 2px;
-}
+.top-center { text-align: center; padding-top: 4px; }
 
 .top-center h1 {
   margin: 0;
-  font-size: 28px;
-  letter-spacing: 0.18em;
-  color: #3f6a38;
-  text-shadow: 0 1px 0 #f7f3e2, 0 0 8px rgba(255, 255, 255, 0.45);
+  font-size: 30px;
+  letter-spacing: 0.2em;
+  color: #2f5a32;
   font-weight: 800;
+  text-shadow: 0 1px 0 rgba(255, 250, 230, 0.7);
 }
 
 .wave-pill {
   display: inline-block;
   margin-top: 2px;
-  background: #4a5244;
+  background: #3f463c;
   color: #f6f1dc;
   border-radius: 999px;
   padding: 1px 10px;
@@ -180,8 +189,9 @@ body {
 
 .toggles {
   display: flex;
-  gap: 6px;
-  background: #f4f1e4;
+  align-items: center;
+  gap: 5px;
+  background: rgba(244, 241, 228, 0.92);
   border: 1px solid #c9c2a4;
   border-radius: 999px;
   padding: 3px 6px;
@@ -191,49 +201,56 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  font-size: 14px;
+  border: 1.5px solid #8a8060;
+  background: #f7f3e4;
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+.tog svg { width: 18px; height: 18px; display: block; }
 .tog.off { opacity: 0.45; filter: grayscale(0.6); }
 
-.rune-row {
-  display: flex;
-  gap: 4px;
-}
-
-.rune {
+.yinyang {
   width: 22px;
   height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #3a3428;
+  background:
+    radial-gradient(circle at 50% 28%, #f4f0e4 0 3px, transparent 3.2px),
+    radial-gradient(circle at 50% 72%, #2a261c 0 3px, transparent 3.2px),
+    linear-gradient(90deg, #2a261c 50%, #f4f0e4 50%);
+}
+
+.rune-row { display: flex; gap: 4px; }
+
+.rune {
+  width: 24px;
+  height: 24px;
   border-radius: 5px;
-  border: 1px solid rgba(60, 50, 30, 0.25);
-  display: block;
+  border: 1px solid rgba(60, 50, 30, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
-.r1 { background: linear-gradient(180deg, #d9c6f0, #9b7ec8); }
-.r2 { background: linear-gradient(180deg, #f0c8c4, #d07068); }
-.r3 { background: linear-gradient(180deg, #f0d8a0, #d0a04a); }
-.r4 { background: linear-gradient(180deg, #d8e8c0, #7aaa62); }
+.rune svg { width: 20px; height: 20px; }
+.r1 { background: linear-gradient(180deg, #c9b4ea, #8d74bc); }
+.r2 { background: linear-gradient(180deg, #f0c4bc, #d07068); }
+.r3 { background: linear-gradient(180deg, #efd7a0, #d0a04a); }
+.r4 { background: linear-gradient(180deg, #d5e6bc, #7aaa62); }
 
-#stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-}
+#stage { flex: 1 1 auto; min-height: 0; }
 
-#board {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-}
+#board { display: block; width: 100%; height: 100%; touch-action: none; }
 
 #banner, #toast {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  white-space: nowrap;
   font-weight: 800;
 }
 
@@ -245,6 +262,7 @@ body {
   color: #ffe7a8;
   font-size: 22px;
   letter-spacing: 0.12em;
+  white-space: nowrap;
 }
 
 #toast {
@@ -255,7 +273,6 @@ body {
   background: rgba(255, 250, 235, 0.92);
   color: #3d4634;
   font-size: 12px;
-  white-space: normal;
   text-align: center;
 }
 
@@ -268,60 +285,65 @@ body {
 }
 
 .inkstone {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: radial-gradient(circle at 40% 35%, #6a6e72, #2e3236 70%);
-  color: #efe8d4;
+  width: 48px;
+  height: 50px;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 3px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  color: #3a3428;
   font-size: 11px;
-  font-weight: 700;
-  box-shadow: inset 0 0 0 2px #1c1e20, 0 2px 0 rgba(0,0,0,0.15);
+  font-weight: 800;
   flex: 0 0 auto;
 }
 
-.inkstone.hot {
-  outline: 2px solid #e2b84a;
+.inkstone .stone {
+  width: 40px;
+  height: 28px;
+  border-radius: 40% 46% 38% 42%;
+  background:
+    radial-gradient(circle at 35% 35%, #6d7276, #2a2e32 68%);
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25), 0 2px 0 rgba(0,0,0,0.12);
 }
+
+.inkstone.hot .stone { outline: 2px solid #e2b84a; }
 
 .scroll {
   flex: 1 1 auto;
-  height: 52px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-around;
   gap: 2px;
-  padding: 4px 14px;
-  background:
-    linear-gradient(180deg, #f7f1dc, #efe4c4);
-  border: 3px solid #c4a46a;
-  border-radius: 8px;
-  box-shadow: inset 10px 0 0 #b08948, inset -10px 0 0 #b08948;
+  padding: 4px 18px;
+  background: linear-gradient(180deg, #fbf6e6, #f0e4c4);
+  border-top: 3px solid #c4a46a;
+  border-bottom: 3px solid #c4a46a;
   position: relative;
+  box-shadow: 0 2px 0 rgba(90, 70, 30, 0.12);
 }
 
 .scroll::before, .scroll::after {
   content: "";
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 8px;
-  border-radius: 4px;
-  background: #8d6a32;
+  top: -4px;
+  bottom: -4px;
+  width: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #8a6230, #d2b06a 45%, #8a6230);
+  box-shadow: inset 0 0 0 1px #6d4c22;
 }
 
-.scroll::before { left: 3px; }
-.scroll::after { right: 3px; }
+.scroll::before { left: 2px; }
+.scroll::after { right: 2px; }
 
 .slot {
   width: 40px;
   height: 40px;
-  border-radius: 6px;
-  background: rgba(255, 252, 242, 0.55);
-  border: 1px dashed rgba(120, 100, 60, 0.28);
+  border-radius: 5px;
+  background: rgba(255, 252, 242, 0.35);
+  border: 1px dashed rgba(120, 100, 60, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -331,17 +353,11 @@ body {
 
 .slot.filled {
   background: #fffaf0;
-  border: 1.5px solid #8d8670;
+  border: 1.5px solid #6f6854;
   border-style: solid;
 }
 
-.slot .ch {
-  font-size: 22px;
-  font-weight: 800;
-  color: #24261f;
-  line-height: 1;
-}
-
+.slot .ch { font-size: 22px; font-weight: 800; color: #24261f; line-height: 1; }
 .slot .lv {
   position: absolute;
   top: 1px;
@@ -350,9 +366,8 @@ body {
   font-weight: 800;
   color: #5a4a20;
 }
-
 .slot.frag .ch { color: #8a5a10; }
-.slot.shovel .ch { font-size: 20px; }
+.slot.shovel .ch { font-size: 18px; }
 .slot.dragging { opacity: 0.35; }
 
 #actions {
@@ -361,12 +376,12 @@ body {
   grid-template-columns: 78px 1fr 78px;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px 2px;
+  padding: 2px 10px 2px;
 }
 
 .side-btn {
   position: relative;
-  height: 64px;
+  height: 66px;
   border: 0;
   background: transparent;
   color: #4a4030;
@@ -381,24 +396,14 @@ body {
 }
 
 .book-ico, .hand-ico {
-  width: 46px;
+  width: 48px;
   height: 40px;
-  border-radius: 10px;
-  display: block;
-  box-shadow: 0 2px 0 rgba(80, 60, 20, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.book-ico {
-  background:
-    linear-gradient(90deg, #8a6230 0 8px, #f3e2b0 8px 100%);
-  border: 2px solid #6d4c22;
-}
-
-.hand-ico {
-  background: radial-gradient(circle at 50% 40%, #ffe0b0, #f0b56a 70%);
-  border: 2px solid #c4843a;
-  border-radius: 50% 50% 42% 42%;
-}
+.book-ico svg, .hand-ico svg { width: 46px; height: 38px; }
 
 .side-btn em {
   position: absolute;
@@ -419,9 +424,9 @@ body {
   height: 58px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #6a675c, #3e3c36);
-  color: #f7f1dc;
-  box-shadow: 0 3px 0 #2a2822, inset 0 1px 0 rgba(255,255,255,0.18);
+  background: linear-gradient(180deg, #ffe08a, #e0a63a);
+  color: #3a2a10;
+  box-shadow: 0 3px 0 #8d6418, inset 0 1px 0 rgba(255,255,255,0.45);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -431,7 +436,7 @@ body {
 
 .summon-btn strong {
   font-size: 22px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   font-weight: 800;
 }
 
@@ -439,18 +444,15 @@ body {
   display: flex;
   align-items: center;
   gap: 3px;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(80, 50, 10, 0.16);
   border-radius: 999px;
   padding: 0 8px;
-  color: #ffe7a0;
+  color: #5a3a10;
   font-size: 13px;
   font-weight: 800;
 }
 
-.summon-btn:disabled, .side-btn:disabled, .item:disabled {
-  opacity: 0.5;
-}
-
+.summon-btn:disabled, .side-btn:disabled, .item:disabled { opacity: 0.5; }
 .summon-btn:active:not(:disabled) { transform: translateY(1px); }
 
 #items {
@@ -465,24 +467,13 @@ body {
   position: relative;
   width: 42px;
   height: 42px;
-  border: 2px solid #8d8670;
+  border: 0;
   border-radius: 8px;
-  background: #f7f1dc;
+  background: transparent;
   padding: 0;
 }
 
-.item i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 6px;
-}
-
-.item[data-item="peach"] i { background: radial-gradient(circle at 40% 35%, #ffd2b0, #f0a060); }
-.item[data-item="arms"] i { background: linear-gradient(135deg, #f0d0c8, #d07068); }
-.item[data-item="talisman"] i { background: linear-gradient(180deg, #efe4ff, #b89ae0); }
-.item[data-item="bell"] i { background: linear-gradient(180deg, #f4e7a8, #d0b04a); }
-.item[data-item="fruit"] i { background: radial-gradient(circle at 40% 35%, #ffd0c8, #e88890); }
+.item svg { width: 42px; height: 42px; display: block; }
 
 .item em {
   position: absolute;
@@ -507,10 +498,10 @@ body {
   align-items: center;
   justify-content: center;
   padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
-  background: rgba(48, 46, 32, 0.55);
+  background: rgba(48, 46, 32, 0.5);
 }
 
-.menu { background: rgba(70, 78, 52, 0.28); }
+.menu { background: rgba(70, 78, 52, 0.22); }
 
 .menu-card, .sheet {
   width: min(100%, 340px);
@@ -523,41 +514,17 @@ body {
 }
 
 .menu-card { text-align: center; }
-
-.kicker {
-  margin: 0;
-  letter-spacing: 0.16em;
-  color: #6a7348;
-  font-size: 12px;
-}
-
+.kicker { margin: 0; letter-spacing: 0.16em; color: #6a7348; font-size: 12px; }
 .menu-card h2 {
   margin: 6px 0 8px;
   font-size: 40px;
   letter-spacing: 0.2em;
-  color: #3f6a38;
+  color: #2f5a32;
 }
 
-.sub, .hint, .sheet p {
-  margin: 0 0 12px;
-  line-height: 1.55;
-  color: #4d5344;
-  font-size: 14px;
-}
-
-.sheet h2 {
-  margin: 0 0 10px;
-  color: #3f6a38;
-  font-size: 24px;
-}
-
-.sheet ol {
-  margin: 0 0 14px;
-  padding-left: 1.2em;
-  line-height: 1.55;
-  font-size: 14px;
-}
-
+.sub, .hint, .sheet p { margin: 0 0 12px; line-height: 1.55; color: #4d5344; font-size: 14px; }
+.sheet h2 { margin: 0 0 10px; color: #2f5a32; font-size: 24px; }
+.sheet ol { margin: 0 0 14px; padding-left: 1.2em; line-height: 1.55; font-size: 14px; }
 .sheet.narrow { text-align: center; }
 .sheet .btn, .menu-card .btn { width: 100%; margin-top: 8px; }
 
@@ -587,13 +554,7 @@ body {
 .panel { align-items: stretch; touch-action: pan-y; }
 .sheet { max-height: 100%; overflow: auto; align-self: center; }
 
-.roster {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
+.roster { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .roster button {
   text-align: left;
   border: 1.5px solid #d2c49a;
@@ -602,20 +563,8 @@ body {
   padding: 8px 10px;
   color: #2a2c24;
 }
-
-.roster button strong {
-  display: block;
-  font-size: 18px;
-  color: #6a4310;
-}
-
-.roster button span {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: #5c614f;
-}
-
+.roster button strong { display: block; font-size: 18px; color: #6a4310; }
+.roster button span { display: block; margin-top: 2px; font-size: 12px; color: #5c614f; }
 .roster button:disabled { opacity: 0.5; }
 
 #ghost {
@@ -625,7 +574,7 @@ body {
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fffaf0;
   border: 2px solid #6d6754;
   display: flex;
@@ -649,16 +598,17 @@ body {
 </head>
 <body>
   <div id="app">
+    <div class="hills" aria-hidden="true"></div>
     <header id="topbar">
       <div class="top-left">
-        <button type="button" class="pause-btn" id="btn-pause" aria-label="暂停">❚❚</button>
+        <button type="button" class="pause-btn" id="btn-pause" aria-label="暂停"><span></span><span></span></button>
         <div class="mech">
           <span>本局机制</span>
           <b>元神法相</b>
         </div>
         <div class="peach-box" id="peach-box">
           <i class="peach-ico" aria-hidden="true"></i>
-          <b id="peach-val">40</b>
+          <b id="peach-val">52</b>
         </div>
       </div>
       <div class="top-center">
@@ -667,14 +617,25 @@ body {
       </div>
       <div class="top-right">
         <div class="toggles">
-          <button type="button" class="tog" id="btn-music" aria-label="音乐">♪</button>
-          <button type="button" class="tog" id="btn-sound" aria-label="音效">◉</button>
+          <button type="button" class="tog music" id="btn-music" aria-label="音乐">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2-2.45V6.2l11-2.2v10.3a2.5 2.5 0 1 1-2-2.45V7.1L9 8.5z" fill="#5a4630"/></svg>
+          </button>
+          <button type="button" class="tog creature" id="btn-sound" aria-label="音效">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <ellipse cx="16" cy="18" rx="10" ry="8" fill="#f3efe2" stroke="#6a6248" stroke-width="1.4"/>
+              <circle cx="12.5" cy="17" r="1.3" fill="#2c281c"/>
+              <circle cx="19.5" cy="17" r="1.3" fill="#2c281c"/>
+              <path d="M13 21c1.2 1.2 4.8 1.2 6 0" fill="none" stroke="#2c281c" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M8 12c-2-3 1-6 3-4M24 12c2-3-1-6-3-4" fill="none" stroke="#6a6248" stroke-width="1.3"/>
+            </svg>
+          </button>
+          <i class="yinyang" aria-hidden="true"></i>
         </div>
         <div class="rune-row" aria-hidden="true">
-          <i class="rune r1"></i>
-          <i class="rune r2"></i>
-          <i class="rune r3"></i>
-          <i class="rune r4"></i>
+          <i class="rune r1"><svg viewBox="0 0 24 24"><path d="M7 18c2-6 3-9 5-12 1 3 2 6 5 12" fill="none" stroke="#f4efe0" stroke-width="1.8"/><circle cx="12" cy="8" r="2" fill="#f4efe0"/></svg></i>
+          <i class="rune r2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f7d0c4"/><path d="M8 12h8M12 8v8" stroke="#8a3030" stroke-width="1.4"/></svg></i>
+          <i class="rune r3"><svg viewBox="0 0 24 24"><path d="M6 17 L16 6 M9 18 L19 8" stroke="#f6e2b0" stroke-width="2" stroke-linecap="round"/></svg></i>
+          <i class="rune r4"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="14" rx="2" fill="#f4efe0"/><path d="M9 9h6M9 12h6M9 15h4" stroke="#3f6a38" stroke-width="1.3"/></svg></i>
         </div>
       </div>
     </header>
@@ -687,6 +648,7 @@ body {
 
     <section id="tray-wrap">
       <div class="inkstone" id="inkstone" title="砚台：拖到这里弃置">
+        <i class="stone" aria-hidden="true"></i>
         <span>砚台</span>
       </div>
       <div class="scroll" id="tray" aria-label="召唤栏"></div>
@@ -694,7 +656,9 @@ body {
 
     <section id="actions">
       <button type="button" class="side-btn" id="btn-fengshen">
-        <i class="book-ico" aria-hidden="true"></i>
+        <i class="book-ico" aria-hidden="true">
+          <svg viewBox="0 0 48 40"><rect x="8" y="4" width="32" height="30" rx="3" fill="#f3e2b0" stroke="#6d4c22" stroke-width="2"/><rect x="8" y="4" width="7" height="30" fill="#8a6230"/><path d="M20 12h14M20 18h14M20 24h10" stroke="#6d4c22" stroke-width="1.6"/></svg>
+        </i>
         <span>封神榜</span>
         <em id="fengshen-badge">3</em>
       </button>
@@ -703,17 +667,34 @@ body {
         <small><i class="peach-ico sm"></i><b id="summon-cost">26</b></small>
       </button>
       <button type="button" class="side-btn" id="btn-miaoshou">
-        <i class="hand-ico" aria-hidden="true"></i>
+        <i class="hand-ico" aria-hidden="true">
+          <svg viewBox="0 0 48 40"><path d="M16 22c0-6 2-12 5-12s3 5 3 8c1-6 3-10 6-9s2 6 1 10c2-4 5-5 6-2s-1 8-4 12H18c-3-2-4-5-2-7z" fill="#f6c98a" stroke="#a56a28" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </i>
         <span>妙手仙人</span>
       </button>
     </section>
 
     <section id="items" aria-label="道具">
-      <button type="button" class="item" data-item="peach" id="item-peach"><i></i><em>2</em></button>
-      <button type="button" class="item" data-item="arms" id="item-arms"><i></i><em>2</em></button>
-      <button type="button" class="item" data-item="talisman" id="item-talisman"><i></i><em>2</em></button>
-      <button type="button" class="item" data-item="bell" id="item-bell"><i></i><em>1</em></button>
-      <button type="button" class="item" data-item="fruit" id="item-fruit"><i></i><em>2</em></button>
+      <button type="button" class="item" data-item="peach" id="item-peach" aria-label="蟠桃">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#f0b060"/><circle cx="16" cy="18" r="8" fill="#f4a0a8"/><path d="M16 10c2-4 6-4 7-2" fill="none" stroke="#5d8a3a" stroke-width="2"/></svg>
+        <em>2</em>
+      </button>
+      <button type="button" class="item" data-item="arms" id="item-arms" aria-label="神兵">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#e7b0a4"/><path d="M8 22 L22 8 M11 24 L25 10" stroke="#7a3030" stroke-width="2.2" stroke-linecap="round"/><path d="M7 18h6M19 8v6" stroke="#f6e2b0" stroke-width="1.6"/></svg>
+        <em>2</em>
+      </button>
+      <button type="button" class="item" data-item="talisman" id="item-talisman" aria-label="定身符">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#cbb6ea"/><rect x="10" y="5" width="12" height="22" rx="2" fill="#f7f1ff" stroke="#6b4a8a" stroke-width="1.4"/><path d="M13 11h6M13 16h6M13 21h4" stroke="#6b4a8a" stroke-width="1.3"/></svg>
+        <em>2</em>
+      </button>
+      <button type="button" class="item" data-item="bell" id="item-bell" aria-label="惊魂铃">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#e2c56a"/><path d="M16 7c-5 0-7 4-7 9v4h14v-4c0-5-2-9-7-9z" fill="#f6e7a8" stroke="#7a5a18" stroke-width="1.4"/><circle cx="16" cy="24" r="2" fill="#7a5a18"/></svg>
+        <em>1</em>
+      </button>
+      <button type="button" class="item" data-item="fruit" id="item-fruit" aria-label="仙桃">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#f0c0b8"/><circle cx="16" cy="18" r="8" fill="#ef8f98"/><path d="M16 10c1.5-3 5-4 7-2" fill="none" stroke="#5d8a3a" stroke-width="2"/></svg>
+        <em>2</em>
+      </button>
     </section>
 
     <section id="screen-menu" class="overlay menu">
@@ -836,18 +817,18 @@ body {
   };
 
   const WAVES = 12;
-  const START_PEACH = 40;
+  const START_PEACH = 52;
   const SUMMON_BASE = 26;
-  const BASE_HP = 18;
+  const BASE_HP = 22;
   const TRAY_SIZE = 5;
   const SOLDIER_MAX = 5;
   const GENERAL_MAX = 5;
   const FENGSHEN_CHARGES = 3;
 
   function waveSpec(n) {
-    const count = 6 + n * 2;
-    const hp = Math.round(16 * Math.pow(1.16, n - 1));
-    const speed = 28 + n * 1.4;
+    const count = 5 + n;
+    const hp = Math.round(13 * Math.pow(1.13, n - 1));
+    const speed = 24 + n * 1.1;
     const boss = n % 4 === 0;
     return { count: count, hp: hp, speed: speed, boss: boss, reward: 1 };
   }
@@ -1119,8 +1100,8 @@ body {
 
   function placeStarter(side) {
     const spots = side.id === "player"
-      ? [[3, 1, "gun"], [4, 2, "gong"], [3, 3, "qiang"]]
-      : [[4, 1, "gun"], [3, 2, "dao"], [4, 3, "gong"]];
+      ? [[3, 1, "gun"], [4, 2, "gong"], [3, 3, "qiang"], [2, 2, "dao"]]
+      : [[4, 1, "gun"], [3, 2, "dao"], [4, 3, "gong"], [5, 2, "qiang"]];
     spots.forEach((s) => {
       addUnit(side, { kind: "soldier", key: s[2], char: D.SOLDIERS[s[2]].char, level: 1 }, s[0], s[1]);
     });
@@ -1419,18 +1400,32 @@ body {
     if (side.id === "player") showToast("已弃入砚台");
   }
 
+  function cellW(col) {
+    return (col === 0 || col === D.COLS - 1) ? layout.pathW : layout.cs;
+  }
+
   function cellCenter(sideId, col, row) {
     const o = cellOrigin(sideId, col, row);
-    return { x: o.x + layout.cs / 2, y: o.y + layout.cs / 2 };
+    return { x: o.x + cellW(col) / 2, y: o.y + layout.cs / 2 };
   }
 
   function cellOrigin(sideId, col, row) {
+    const cs = layout.cs;
+    let x;
+    if (col === 0) x = layout.ox;
+    else if (col === D.COLS - 1) x = layout.ox + layout.boardW - layout.pathW;
+    else {
+      const idx = col - 1;
+      x = layout.ox + layout.pathW + layout.gap;
+      x += idx * (cs + layout.gap);
+      if (idx >= 2) x += layout.clusterGap;
+      if (idx >= 4) x += layout.clusterGap;
+    }
     const rr = sideId === "player" ? row : (D.ROWS - 1 - row);
     const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
-    return {
-      x: layout.ox + col * layout.cs,
-      y: oy + rr * layout.cs,
-    };
+    let y = oy + rr * (cs + layout.gap);
+    if (rr >= 4) y += layout.bottomGap;
+    return { x: x, y: y };
   }
 
   function unitCenter(side, unit) {
@@ -1602,7 +1597,7 @@ body {
       spawnEnemy({
         hp: spec.hp, speed: spec.speed, boss: spec.boss, path: spec.path, reward: spec.reward,
       }, "foe");
-      state.spawnTimer = state.wave >= 8 ? 0.48 : 0.62;
+      state.spawnTimer = state.wave >= 8 ? 0.42 : 0.55;
     }
 
     state.enemies.forEach((enemy) => {
@@ -1985,22 +1980,37 @@ body {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cs = Math.floor(Math.min((w - 8) / D.COLS, (h - 18) / (D.ROWS * 2 + 0.7)));
-    const gridW = D.COLS * cs;
-    const gridH = D.ROWS * cs;
-    const river = Math.max(16, Math.floor(cs * 0.62));
-    const totalH = gridH * 2 + river;
+    const gap = 2;
+    const clusterGap = 12;
+    const bottomGap = 10;
+    const pathW0 = 28;
+    const cs = Math.floor(Math.min(
+      (w - 10 - pathW0 * 2 - gap * 5 - clusterGap * 2) / 6,
+      (h - 16 - gap * 8 - bottomGap * 2) / (D.ROWS * 2)
+    ));
+    const tile = Math.max(22, cs);
+    const pathW = Math.max(24, Math.floor(tile * 0.78));
+    const boardW = pathW * 2 + tile * 6 + gap * 5 + clusterGap * 2;
+    const halfH = tile * D.ROWS + gap * (D.ROWS - 1) + bottomGap;
+    const river = Math.max(18, Math.floor(tile * 0.7));
+    const totalH = halfH * 2 + river;
     layout = {
       w: w,
       h: h,
-      cs: Math.max(22, cs),
-      ox: Math.floor((w - gridW) / 2),
+      cs: tile,
+      gap: gap,
+      clusterGap: clusterGap,
+      bottomGap: bottomGap,
+      pathW: pathW,
+      boardW: boardW,
+      halfH: halfH,
+      ox: Math.floor((w - boardW) / 2),
       oppOy: Math.floor((h - totalH) / 2),
       riverY: 0,
       playerOy: 0,
       riverH: river,
     };
-    layout.riverY = layout.oppOy + gridH;
+    layout.riverY = layout.oppOy + halfH;
     layout.playerOy = layout.riverY + river;
   }
 
@@ -2016,53 +2026,78 @@ body {
   }
 
   function drawBackground() {
-    const g = ctx.createLinearGradient(0, 0, 0, layout.h);
-    g.addColorStop(0, "#e7e2c6");
-    g.addColorStop(1, "#ddd4b0");
-    ctx.fillStyle = g;
+    ctx.fillStyle = "#cfc6a0";
     ctx.fillRect(0, 0, layout.w, layout.h);
+    ctx.fillStyle = "rgba(120, 132, 84, 0.16)";
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.ellipse(20 + i * 58, 10 + (i % 3) * 6, 28, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-    ctx.fillStyle = "rgba(120, 140, 90, 0.18)";
-    ctx.beginPath();
-    ctx.moveTo(0, layout.h * 0.08);
-    ctx.quadraticCurveTo(layout.w * 0.25, layout.h * 0.02, layout.w * 0.5, layout.h * 0.07);
-    ctx.quadraticCurveTo(layout.w * 0.78, layout.h * 0.12, layout.w, layout.h * 0.05);
-    ctx.lineTo(layout.w, 0);
-    ctx.lineTo(0, 0);
+  function drawPlayfield(sideId) {
+    const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
+    const x = layout.ox;
+    const y = oy - 3;
+    const w = layout.boardW;
+    const h = layout.halfH + 6;
+    roundRect(x - 2, y, w + 4, h, 8);
+    ctx.fillStyle = "#e4d7b4";
     ctx.fill();
+    ctx.strokeStyle = "rgba(90, 74, 42, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    ctx.fillStyle = "#9aaf78";
-    ctx.fillRect(0, 0, layout.w, 8);
-    ctx.fillRect(0, layout.h - 8, layout.w, 8);
+    // darker edge paths
+    ctx.fillStyle = "#b7a57a";
+    ctx.fillRect(x, oy, layout.pathW, layout.halfH);
+    ctx.fillRect(x + layout.boardW - layout.pathW, oy, layout.pathW, layout.halfH);
+
+    // parchment pads under each tile cluster
+    const clusters = [
+      [1, 2, 0, 3],
+      [3, 4, 0, 3],
+      [5, 6, 0, 3],
+      [1, 6, 4, 4],
+    ];
+    clusters.forEach((cl) => {
+      const a = cellOrigin(sideId, cl[0], cl[2]);
+      const b = cellOrigin(sideId, cl[1], cl[3]);
+      const left = Math.min(a.x, b.x) - 3;
+      const top = Math.min(a.y, b.y) - 3;
+      const right = Math.max(a.x, b.x) + layout.cs + 3;
+      const bot = Math.max(a.y, b.y) + layout.cs + 3;
+      roundRect(left, top, right - left, bot - top, 6);
+      ctx.fillStyle = "rgba(244, 236, 210, 0.72)";
+      ctx.fill();
+    });
   }
 
   function drawSide(side) {
+    drawPlayfield(side.id);
     for (let r = 0; r < D.ROWS; r++) {
-      for (let c = 0; c < D.COLS; c++) {
+      for (let c = D.GRID_C0; c <= D.GRID_C1; c++) {
         const cell = side.cells[r][c];
         const o = cellOrigin(side.id, c, r);
         const cs = layout.cs;
-        if (cell.path) {
-          ctx.fillStyle = "#c4b48a";
-          ctx.fillRect(o.x, o.y, cs, cs);
-          ctx.fillStyle = "rgba(90, 70, 40, 0.12)";
-          ctx.fillRect(o.x + 3, o.y + cs * 0.45, cs - 6, 2);
-        } else if (cell.locked) {
-          ctx.fillStyle = "#8fa56e";
-          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+        if (cell.locked) {
+          roundRect(o.x + 1, o.y + 1, cs - 2, cs - 2, 4);
+          ctx.fillStyle = "#8eaa6c";
           ctx.fill();
-          ctx.strokeStyle = "rgba(50, 70, 40, 0.35)";
+          ctx.strokeStyle = "rgba(50, 70, 40, 0.4)";
+          ctx.lineWidth = 1;
           ctx.stroke();
-          ctx.fillStyle = "rgba(236, 244, 214, 0.9)";
+          ctx.fillStyle = "rgba(236, 244, 214, 0.95)";
           ctx.font = "700 " + Math.floor(cs * 0.42) + "px " + FONT;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText("+", o.x + cs / 2, o.y + cs / 2 + 1);
-        } else {
-          ctx.fillStyle = "#d5ddb8";
-          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+        } else if (!cell.uid) {
+          roundRect(o.x + 1, o.y + 1, cs - 2, cs - 2, 4);
+          ctx.fillStyle = "#f3ead2";
           ctx.fill();
-          ctx.strokeStyle = "rgba(90, 110, 70, 0.35)";
+          ctx.strokeStyle = "rgba(110, 96, 64, 0.35)";
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -2073,22 +2108,14 @@ body {
       if (drag && drag.kind === "board" && drag.uid === unit.uid) return;
       drawUnit(side, unit);
     });
-    // paths sit above the paper but under units already drawn; redraw path ink after tiles
-    for (let r = 0; r < D.ROWS; r++) {
-      [0, D.COLS - 1].forEach((c) => {
-        const o = cellOrigin(side.id, c, r);
-        ctx.fillStyle = "rgba(120, 104, 70, 0.08)";
-        ctx.fillRect(o.x + 2, o.y + 2, layout.cs - 4, layout.cs - 4);
-      });
-    }
 
     drawBase(side);
     if (state.time < side.speedUntil) {
       const p = cellCenter(side.id, 3, 1);
-      ctx.fillStyle = "#3f8f62";
+      ctx.fillStyle = "#2f7a52";
       ctx.font = "700 12px " + FONT;
       ctx.textAlign = "center";
-      ctx.fillText("加速", p.x, p.y - layout.cs * 0.7);
+      ctx.fillText("加速", p.x, p.y - layout.cs * 0.72);
     }
   }
 
@@ -2102,55 +2129,77 @@ body {
         ]
       : [{ col: unit.col, row: unit.row, char: unit.char }];
 
+    if (unit.kind === "general") {
+      const a = cellOrigin(side.id, unit.col, unit.row);
+      const b = cellOrigin(side.id, unit.col2, unit.row2);
+      const x = Math.min(a.x, b.x) + 1;
+      const y = Math.min(a.y, b.y) + 1;
+      const w = Math.abs(b.x - a.x) + cs - 2;
+      const h = Math.abs(b.y - a.y) + cs - 2;
+      const g = D.GENERALS[unit.key];
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+      roundRect(x, y, w, h, 5);
+      ctx.fillStyle = "#fff8ea";
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = g.color;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     parts.forEach((part, idx) => {
       const o = cellOrigin(side.id, part.col, part.row);
-      const x = o.x + 3;
-      const y = o.y + 3;
-      const w = cs - 6;
-      const h = cs - 6;
+      const x = o.x + 1;
+      const y = o.y + 1;
+      const w = cs - 2;
+      const h = cs - 2;
       ctx.save();
       ctx.translate(x + w / 2, y + h / 2);
       ctx.scale(scale, scale);
       ctx.translate(-(x + w / 2), -(y + h / 2));
 
       let fill = "#fffaf0";
-      let stroke = "#6d6754";
-      let ink = "#24261f";
+      let stroke = "#5c5646";
+      let ink = "#1e1c16";
       if (unit.kind === "frag") {
-        fill = "#fff4cc";
-        stroke = "#b8860b";
+        fill = "#fff6d4";
+        stroke = "#a67c12";
         ink = "#8a5a10";
       } else if (unit.kind === "general") {
-        const g = D.GENERALS[unit.key];
-        fill = "#fff8e8";
-        stroke = g.color;
-        ink = g.color;
+        fill = "rgba(255, 248, 234, 0.15)";
+        stroke = "rgba(0,0,0,0)";
+        ink = D.GENERALS[unit.key].color;
       }
-      roundRect(x, y, w, h, 6);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = unit.kind === "general" ? 2.4 : 1.6;
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
+      if (unit.kind !== "general") {
+        roundRect(x, y, w, h, 4);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
 
       ctx.fillStyle = ink;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "800 " + Math.floor(cs * 0.5) + "px " + FONT;
+      ctx.font = "800 " + Math.floor(cs * 0.52) + "px " + FONT;
       ctx.fillText(part.char, x + w / 2, y + h / 2 + 1);
 
       if (idx === parts.length - 1 && unit.kind !== "frag") {
-        ctx.fillStyle = "#5a4a20";
+        ctx.fillStyle = unit.kind === "general" ? D.GENERALS[unit.key].color : "#5a4a20";
         ctx.font = "800 " + Math.max(9, Math.floor(cs * 0.22)) + "px " + FONT;
         ctx.textAlign = "right";
-        ctx.fillText(String(unit.level), x + w - 3, y + 9);
+        ctx.fillText(String(unit.level), x + w - 2, y + 8);
       }
 
       if (idx === 0 && unit.sleep && unit.kind !== "frag") {
         ctx.fillStyle = "#6a7a88";
-        ctx.font = "800 " + Math.max(10, Math.floor(cs * 0.28)) + "px " + FONT;
+        ctx.font = "800 " + Math.max(10, Math.floor(cs * 0.26)) + "px " + FONT;
         ctx.textAlign = "left";
-        ctx.fillText("Z", x + 2, y + 2);
+        ctx.fillText("Z", x + w - 1, y - 1);
       }
       ctx.restore();
     });
@@ -2161,28 +2210,38 @@ body {
     const cs = layout.cs;
     const ratio = Math.max(0, side.hp / side.maxHp);
     const danger = side.hp / side.maxHp <= 0.4 || side.hurt > 0;
-    const hx = side.id === "player" ? p.x + cs * 0.15 : p.x - cs * 0.15;
-    const hy = side.id === "player" ? p.y + cs * 0.28 : p.y - cs * 0.28;
+    // small illustrated tree / shrine
+    ctx.fillStyle = "#6a4a28";
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 12);
+    ctx.fillStyle = side.id === "player" ? "#6f8f52" : "#c47a62";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - 8, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f0d2a0";
+    ctx.fillRect(p.x - 6, p.y + 6, 12, 6);
+
+    const hx = p.x;
+    const hy = p.y - 20;
     ctx.fillStyle = "#e23b45";
     ctx.beginPath();
     ctx.moveTo(hx, hy + 5);
-    ctx.bezierCurveTo(hx - 8, hy - 2, hx - 7, hy - 9, hx, hy - 4);
-    ctx.bezierCurveTo(hx + 7, hy - 9, hx + 8, hy - 2, hx, hy + 5);
+    ctx.bezierCurveTo(hx - 7, hy - 2, hx - 6, hy - 8, hx, hy - 3);
+    ctx.bezierCurveTo(hx + 6, hy - 8, hx + 7, hy - 2, hx, hy + 5);
     ctx.fill();
     const bw = cs * 1.05;
-    const bx = side.id === "player" ? hx - bw - 8 : hx + 10;
-    const by = hy - 3;
-    ctx.fillStyle = "rgba(40, 30, 24, 0.45)";
-    roundRect(bx, by, bw, 7, 3);
+    const bx = side.id === "player" ? hx - bw - 8 : hx + 8;
+    const by = hy - 2;
+    ctx.fillStyle = "rgba(40, 30, 24, 0.4)";
+    roundRect(bx, by, bw, 5, 2);
     ctx.fill();
     ctx.fillStyle = danger ? "#e25b4a" : "#7dcea0";
-    roundRect(bx, by, Math.max(0, bw * ratio), 7, 3);
+    roundRect(bx, by, Math.max(0, bw * ratio), 5, 2);
     ctx.fill();
     if (danger) {
       ctx.fillStyle = "#d23b3b";
-      ctx.font = "800 13px " + FONT;
+      ctx.font = "800 12px " + FONT;
       ctx.textAlign = "center";
-      ctx.fillText("危机", hx, hy + (side.id === "player" ? -14 : 18));
+      ctx.fillText("危机", hx, hy - 10);
     }
   }
 
@@ -2192,8 +2251,8 @@ body {
     const bob = Math.sin(state.time * 8 + enemy.id) * 1.2;
     ctx.save();
     ctx.translate(p.x, p.y + bob);
-    ctx.fillStyle = enemy.flash > 0 ? "#fff" : (enemy.boss ? "#6a4030" : "#5c5648");
-    ctx.font = "800 " + Math.floor(cs * (enemy.boss ? 0.52 : 0.42)) + "px " + FONT;
+    ctx.fillStyle = enemy.flash > 0 ? "#fff" : (enemy.boss ? "#6a4030" : "#4a4438");
+    ctx.font = "800 " + Math.floor(cs * (enemy.boss ? 0.5 : 0.46)) + "px " + FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(enemy.boss ? "猿" : "猴", 0, 0);
@@ -2206,6 +2265,25 @@ body {
     ctx.restore();
   }
 
+  function drawRiver() {
+    const y = layout.riverY;
+    const h = layout.riverH;
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, "#8fd4cf");
+    g.addColorStop(0.5, "#6fbfba");
+    g.addColorStop(1, "#8fd4cf");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, layout.w, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 0; x < layout.w; x += 16) {
+      ctx.moveTo(x, y + h * 0.45);
+      ctx.quadraticCurveTo(x + 8, y + h * 0.25, x + 16, y + h * 0.45);
+    }
+    ctx.stroke();
+  }
+
   function drawPreview() {
     const fake = makeSide("player");
     const foe = makeSide("foe");
@@ -2213,8 +2291,7 @@ body {
     const saved = state;
     state = { time: 0, player: fake, foe: foe, enemies: [], shots: [], fx: [], floaters: [] };
     drawSide(foe);
-    ctx.fillStyle = "#7ec8c4";
-    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
+    drawRiver();
     drawSide(fake);
     state = saved;
   }
@@ -2229,10 +2306,7 @@ body {
     }
 
     drawSide(state.foe);
-    ctx.fillStyle = "#7ec8c4";
-    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
-    ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(0, layout.riverY + 2, layout.w, 2);
+    drawRiver();
     drawSide(state.player);
 
     state.enemies.forEach(drawEnemy);
@@ -2341,12 +2415,16 @@ body {
   function cellFromCanvas(x, y) {
     if (!layout || !state) return null;
     const trySide = (sideId) => {
-      const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
-      const col = Math.floor((x - layout.ox) / layout.cs);
-      const visRow = Math.floor((y - oy) / layout.cs);
-      if (col < 0 || col >= D.COLS || visRow < 0 || visRow >= D.ROWS) return null;
-      const row = sideId === "player" ? visRow : (D.ROWS - 1 - visRow);
-      return { side: sideId, col: col, row: row };
+      for (let r = 0; r < D.ROWS; r++) {
+        for (let c = 0; c < D.COLS; c++) {
+          const o = cellOrigin(sideId, c, r);
+          const w = cellW(c);
+          if (x >= o.x && x <= o.x + w && y >= o.y && y <= o.y + layout.cs) {
+            return { side: sideId, col: c, row: r };
+          }
+        }
+      }
+      return null;
     };
     return trySide("player") || trySide("foe");
   }

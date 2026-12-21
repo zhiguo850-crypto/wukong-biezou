@@ -62,18 +62,18 @@
   };
 
   const WAVES = 12;
-  const START_PEACH = 40;
+  const START_PEACH = 52;
   const SUMMON_BASE = 26;
-  const BASE_HP = 18;
+  const BASE_HP = 22;
   const TRAY_SIZE = 5;
   const SOLDIER_MAX = 5;
   const GENERAL_MAX = 5;
   const FENGSHEN_CHARGES = 3;
 
   function waveSpec(n) {
-    const count = 6 + n * 2;
-    const hp = Math.round(16 * Math.pow(1.16, n - 1));
-    const speed = 28 + n * 1.4;
+    const count = 5 + n;
+    const hp = Math.round(13 * Math.pow(1.13, n - 1));
+    const speed = 24 + n * 1.1;
     const boss = n % 4 === 0;
     return { count: count, hp: hp, speed: speed, boss: boss, reward: 1 };
   }
