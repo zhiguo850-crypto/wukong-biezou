@@ -5,121 +5,120 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#1a1424" />
-  <title>悟空别走</title>
+  <meta name="theme-color" content="#d9d3b4" />
+  <title>花果山</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div id="app">
-    <header id="hud" class="hidden">
-      <div class="hud-top">
-        <div class="brand">悟空别走</div>
-        <div class="incense" id="incense-box">香火 <b id="incense-val">0</b></div>
-        <button type="button" class="icon-btn" id="btn-mute" aria-label="声音">音</button>
-        <button type="button" class="icon-btn" id="btn-pause" aria-label="暂停">停</button>
+    <header id="topbar">
+      <div class="top-left">
+        <button type="button" class="pause-btn" id="btn-pause" aria-label="暂停">❚❚</button>
+        <div class="mech">
+          <span>本局机制</span>
+          <b>元神法相</b>
+        </div>
+        <div class="peach-box" id="peach-box">
+          <i class="peach-ico" aria-hidden="true"></i>
+          <b id="peach-val">40</b>
+        </div>
       </div>
-      <div class="hud-sub">
-        <div id="wave-label">布阵</div>
-        <div id="hearts" aria-label="山门心数"></div>
+      <div class="top-center">
+        <h1>花果山</h1>
+        <div class="wave-pill" id="wave-label">第1波</div>
       </div>
-      <div id="buff-pills"></div>
-      <div id="wave-bar" aria-hidden="true"><i id="wave-bar-fill"></i></div>
+      <div class="top-right">
+        <div class="toggles">
+          <button type="button" class="tog" id="btn-music" aria-label="音乐">♪</button>
+          <button type="button" class="tog" id="btn-sound" aria-label="音效">◉</button>
+        </div>
+        <div class="rune-row" aria-hidden="true">
+          <i class="rune r1"></i>
+          <i class="rune r2"></i>
+          <i class="rune r3"></i>
+          <i class="rune r4"></i>
+        </div>
+      </div>
     </header>
 
     <main id="stage">
       <canvas id="board"></canvas>
       <div id="banner" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
     </main>
 
-    <footer id="dock" class="hidden">
-      <div id="status-line">拖动相同兵牌可合成升级</div>
-      <div class="dock-actions">
-        <button type="button" id="btn-summon">征召 <small id="summon-cost">12</small></button>
-        <button type="button" id="btn-dig">挖地 <small id="dig-cost">18</small></button>
-        <button type="button" id="btn-fight" class="hidden">迎战</button>
+    <section id="tray-wrap">
+      <div class="inkstone" id="inkstone" title="砚台：拖到这里弃置">
+        <span>砚台</span>
       </div>
-    </footer>
+      <div class="scroll" id="tray" aria-label="召唤栏"></div>
+    </section>
+
+    <section id="actions">
+      <button type="button" class="side-btn" id="btn-fengshen">
+        <i class="book-ico" aria-hidden="true"></i>
+        <span>封神榜</span>
+        <em id="fengshen-badge">3</em>
+      </button>
+      <button type="button" class="summon-btn" id="btn-summon">
+        <strong>召唤</strong>
+        <small><i class="peach-ico sm"></i><b id="summon-cost">26</b></small>
+      </button>
+      <button type="button" class="side-btn" id="btn-miaoshou">
+        <i class="hand-ico" aria-hidden="true"></i>
+        <span>妙手仙人</span>
+      </button>
+    </section>
+
+    <section id="items" aria-label="道具">
+      <button type="button" class="item" data-item="peach" id="item-peach"><i></i><em>2</em></button>
+      <button type="button" class="item" data-item="arms" id="item-arms"><i></i><em>2</em></button>
+      <button type="button" class="item" data-item="talisman" id="item-talisman"><i></i><em>2</em></button>
+      <button type="button" class="item" data-item="bell" id="item-bell"><i></i><em>1</em></button>
+      <button type="button" class="item" data-item="fruit" id="item-fruit"><i></i><em>2</em></button>
+    </section>
 
     <section id="screen-menu" class="overlay menu">
-      <div class="menu-art" aria-hidden="true">
-        <svg viewBox="0 0 320 180" class="menu-svg">
-          <defs>
-            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#2a2150"/>
-              <stop offset="1" stop-color="#c9844a"/>
-            </linearGradient>
-            <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#ffe7a3"/>
-              <stop offset="1" stop-color="#e0a12a"/>
-            </linearGradient>
-          </defs>
-          <rect width="320" height="180" fill="url(#sky)"/>
-          <path d="M0 118 C40 96 70 128 110 108 C150 88 180 124 230 100 C270 82 300 108 320 96 L320 180 L0 180 Z" fill="#3d4a62"/>
-          <path d="M0 140 C50 124 90 150 140 132 C190 114 240 148 320 128 L320 180 L0 180 Z" fill="#2a3348"/>
-          <circle cx="250" cy="42" r="18" fill="#ffe7b0" opacity="0.9"/>
-          <path d="M46 86 C70 70 92 92 78 108 C60 96 52 104 46 86 Z" fill="#f4efe4" opacity="0.55"/>
-          <path d="M150 58 C176 42 198 64 184 78 C168 68 156 74 150 58 Z" fill="#f4efe4" opacity="0.4"/>
-          <g transform="translate(196 40) rotate(24)">
-            <rect x="0" y="0" width="8" height="92" rx="3" fill="url(#gold)"/>
-            <rect x="-6" y="8" width="20" height="6" rx="2" fill="#f6d27a"/>
-            <rect x="-6" y="74" width="20" height="6" rx="2" fill="#f6d27a"/>
-          </g>
-          <text x="28" y="78" fill="#ffe08a" font-size="42" font-weight="700" font-family="WenQuanYi Micro Hei, sans-serif">悟空</text>
-        </svg>
+      <div class="menu-card">
+        <p class="kicker">水墨文字 · 双方对垒</p>
+        <h2>花果山</h2>
+        <p class="sub">守住山下桃园。对面由电脑出兵，猴群沿左右两路压来。</p>
+        <button type="button" class="btn primary" id="btn-start">开始对战</button>
+        <button type="button" class="btn ghost" id="btn-help">玩法</button>
       </div>
-      <h1>悟空别走</h1>
-      <p class="tagline">文字合成塔防 · 西行守山门</p>
-      <p class="best" id="menu-best">无尽最高：尚未留下纪录</p>
-      <div class="menu-actions">
-        <button type="button" class="btn primary" id="btn-normal">取经之路</button>
-        <button type="button" class="btn" id="btn-endless">无尽妖山</button>
-        <div class="menu-row">
-          <button type="button" class="btn ghost" id="btn-help">玩法</button>
-          <button type="button" class="btn ghost" id="btn-codex">神将图鉴</button>
-        </div>
-      </div>
-      <p class="menu-foot">拖字合成，请神守关。山门只有三颗心。</p>
     </section>
 
     <section id="screen-help" class="overlay panel hidden">
       <div class="sheet">
         <h2>玩法</h2>
         <ol>
-          <li>消耗香火征召兵牌。刀、枪、弓、骑会自动攻击路上的妖怪。</li>
-          <li>把两张相同、同级的兵牌拖到一起，合成升一级。兵牌最高五级。</li>
-          <li>金色神字成对相合，即可请出神将：悟+空为孙悟空，哪+吒为哪吒，八+戒为猪八戒，沙+净为沙悟净，杨+戬为杨戬，唐+藏为唐三藏。</li>
-          <li>神将远强于普通兵牌，同名同级的神将也可再合成，最高三级，三级为金色。</li>
-          <li>妖怪沿路冲向右下山门。每漏过一只扣一颗心，三心皆失则失败。</li>
-          <li>点「挖地」再点未开垦的土地，可腾出空位。挖开的格子有机会成为洞天福地，站在上面的单位升级快一倍。</li>
-          <li>取经之路守住十波即胜。无尽妖山的波次会一直加强，最高波次会记在本机。</li>
-          <li>局中会出现机缘，选择一项加持后点「确定」。</li>
+          <li>点「召唤」消耗桃子，把字牌填进下方卷轴。费用会随召唤次数上涨。</li>
+          <li>把卷轴里的字拖到己方空格。相同兵种、相同等级叠在一起可升级：棍、弓、枪、刀。</li>
+          <li>神将名字要按顺序相邻摆放，左右或上下均可。例如「哪」在左、「吒」在右，合成哪吒，占两格。</li>
+          <li>铲子拖到带「＋」的锁格上即可开垦。字牌拖到砚台可弃置。</li>
+          <li>兵将附近没有猴子时会打盹，冒出「Z」。猴子漏到基地会扣血，血尽则败。</li>
+          <li>封神榜可点一名神将，把所缺的字补进卷轴。妙手仙人会重随卷轴里的字。</li>
+          <li>底部五件道具：蟠桃回血、神兵加速、定身符冻结、惊魂铃唤醒、仙桃补桃。</li>
+          <li>拆掉对方基地，或守完全部波次，即可取胜。</li>
         </ol>
         <button type="button" class="btn primary" id="btn-help-close">知道了</button>
       </div>
     </section>
 
-    <section id="screen-codex" class="overlay panel hidden">
+    <section id="screen-fengshen" class="overlay panel hidden">
       <div class="sheet">
-        <h2>神将图鉴</h2>
-        <div id="codex-list" class="codex-list"></div>
-        <button type="button" class="btn primary" id="btn-codex-close">返回</button>
-      </div>
-    </section>
-
-    <section id="screen-buff" class="overlay hidden">
-      <div class="buff-card-wrap">
-        <p class="buff-kicker">本局机缘</p>
-        <h2>选择一项加持</h2>
-        <div id="buff-choices"></div>
-        <button type="button" class="btn confirm" id="btn-buff-confirm" disabled>确定</button>
+        <h2>封神榜</h2>
+        <p class="hint" id="fengshen-hint">点选一名神将，消耗一次榜文，把所缺之字送入卷轴。</p>
+        <div id="fengshen-list" class="roster"></div>
+        <button type="button" class="btn primary" id="btn-fengshen-close">返回</button>
       </div>
     </section>
 
     <section id="screen-pause" class="overlay hidden">
       <div class="sheet narrow">
         <h2>暂停</h2>
-        <p>妖怪也停在半路。</p>
+        <p>两岸猴群都停在半路。</p>
         <button type="button" class="btn primary" id="btn-resume">继续</button>
         <button type="button" class="btn" id="btn-restart-pause">重新开始</button>
         <button type="button" class="btn ghost" id="btn-menu-pause">返回首页</button>
@@ -128,11 +127,9 @@
 
     <section id="screen-end" class="overlay hidden">
       <div class="sheet narrow">
-        <h2 id="end-title">山门失守</h2>
+        <h2 id="end-title">桃园失守</h2>
         <p id="end-body"></p>
-        <p id="end-record" class="record hidden"></p>
-        <button type="button" class="btn primary" id="btn-retry">再试一次</button>
-        <button type="button" class="btn hidden" id="btn-to-endless">挑战无尽</button>
+        <button type="button" class="btn primary" id="btn-retry">再来一局</button>
         <button type="button" class="btn ghost" id="btn-menu-end">返回首页</button>
       </div>
     </section>
@@ -140,7 +137,6 @@
 
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
-  <script src="js/render.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

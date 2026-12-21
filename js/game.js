@@ -1,44 +1,36 @@
-/* 悟空别走 — 对局、合成、波次与界面。 */
+/* 花果山 — 双方对垒、召唤、合成、神将与波次。 */
 (function () {
-  const D = window.WKData;
-  const R = window.WKRender;
-  const A = window.WKAudio;
+  const D = window.HGData;
+  const A = window.HGAudio;
 
   const canvas = document.getElementById("board");
   const ctx = canvas.getContext("2d");
+  const FONT = '"WenQuanYi Micro Hei", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 
   const el = {
-    hud: document.getElementById("hud"),
-    dock: document.getElementById("dock"),
-    menu: document.getElementById("screen-menu"),
-    help: document.getElementById("screen-help"),
-    codex: document.getElementById("screen-codex"),
-    buff: document.getElementById("screen-buff"),
-    pause: document.getElementById("screen-pause"),
-    end: document.getElementById("screen-end"),
-    incense: document.getElementById("incense-val"),
-    incenseBox: document.getElementById("incense-box"),
+    peach: document.getElementById("peach-val"),
+    peachBox: document.getElementById("peach-box"),
     wave: document.getElementById("wave-label"),
-    hearts: document.getElementById("hearts"),
-    pills: document.getElementById("buff-pills"),
-    bar: document.getElementById("wave-bar-fill"),
-    status: document.getElementById("status-line"),
+    tray: document.getElementById("tray"),
+    inkstone: document.getElementById("inkstone"),
     summon: document.getElementById("btn-summon"),
     summonCost: document.getElementById("summon-cost"),
-    dig: document.getElementById("btn-dig"),
-    digCost: document.getElementById("dig-cost"),
-    fight: document.getElementById("btn-fight"),
+    fengshen: document.getElementById("btn-fengshen"),
+    fengshenBadge: document.getElementById("fengshen-badge"),
+    miaoshou: document.getElementById("btn-miaoshou"),
     banner: document.getElementById("banner"),
-    buffChoices: document.getElementById("buff-choices"),
-    buffConfirm: document.getElementById("btn-buff-confirm"),
-    mute: document.getElementById("btn-mute"),
-    menuBest: document.getElementById("menu-best"),
+    toast: document.getElementById("toast"),
+    menu: document.getElementById("screen-menu"),
+    help: document.getElementById("screen-help"),
+    fengshenScreen: document.getElementById("screen-fengshen"),
+    fengshenList: document.getElementById("fengshen-list"),
+    fengshenHint: document.getElementById("fengshen-hint"),
+    pause: document.getElementById("screen-pause"),
+    end: document.getElementById("screen-end"),
     endTitle: document.getElementById("end-title"),
     endBody: document.getElementById("end-body"),
-    endRecord: document.getElementById("end-record"),
-    retry: document.getElementById("btn-retry"),
-    toEndless: document.getElementById("btn-to-endless"),
-    codexList: document.getElementById("codex-list"),
+    music: document.getElementById("btn-music"),
+    sound: document.getElementById("btn-sound"),
   };
 
   const params = new URLSearchParams(location.search);
@@ -47,32 +39,29 @@
 
   let rng = Math.random;
   let layout = null;
-  let path = [];
   let state = null;
-  let save = loadSave();
   let lastTs = 0;
   let bannerTimer = 0;
+  let toastTimer = 0;
   let drag = null;
-  let selectedUid = null;
-  let helpFrom = "menu";
-  let codexFrom = "menu";
+  let ghost = null;
+  let uidSeq = 1;
+  let eidSeq = 1;
+  let traySig = "";
 
+  const save = loadSave();
   A.setMuted(!!save.mute);
-  el.mute.textContent = save.mute ? "静" : "音";
-  refreshMenuBest();
+  A.setMusic(!save.musicOff);
+  syncToggles();
 
   function loadSave() {
     try {
       const raw = localStorage.getItem(D.SAVE_KEY);
-      if (!raw) return { bestEndless: 0, mute: false, codex: {} };
+      if (!raw) return { mute: false, musicOff: false };
       const data = JSON.parse(raw);
-      return {
-        bestEndless: Number(data.bestEndless) || 0,
-        mute: !!data.mute,
-        codex: data.codex && typeof data.codex === "object" ? data.codex : {},
-      };
+      return { mute: !!data.mute, musicOff: !!data.musicOff };
     } catch (err) {
-      return { bestEndless: 0, mute: false, codex: {} };
+      return { mute: false, musicOff: false };
     }
   }
 
@@ -80,10 +69,9 @@
     localStorage.setItem(D.SAVE_KEY, JSON.stringify(save));
   }
 
-  function refreshMenuBest() {
-    el.menuBest.textContent = save.bestEndless > 0
-      ? "无尽最高：第 " + save.bestEndless + " 波"
-      : "无尽最高：尚未留下纪录";
+  function syncToggles() {
+    el.sound.classList.toggle("off", !!save.mute);
+    el.music.classList.toggle("off", !!save.musicOff);
   }
 
   function mulberry32(seed) {
@@ -101,1021 +89,938 @@
   function randInt(n) { return Math.floor(rand() * n); }
   function pick(arr) { return arr[randInt(arr.length)]; }
 
-  function makeCells() {
+  function makeSide(id) {
     const cells = [];
     for (let r = 0; r < D.ROWS; r++) {
       const row = [];
       for (let c = 0; c < D.COLS; c++) {
-        const ch = D.MAP_ROWS[r][c];
-        const type = ch === "p" ? "path" : ch === "x" ? "locked" : ch === "b" ? "base" : "open";
-        row.push({ type: type, col: c, row: r });
+        const path = c === 0 || c === D.COLS - 1;
+        let locked = false;
+        if (!path) {
+          if (id === "player") locked = (c >= 5 && r <= 1) || (c === 6 && r === 2);
+          else locked = (c <= 2 && r <= 1) || (c === 1 && r === 2);
+        }
+        row.push({ locked: locked, path: path, uid: 0 });
       }
       cells.push(row);
     }
-    return cells;
-  }
-
-  function newRun(mode) {
-    const seed = seedParam != null && seedParam !== ""
-      ? (Number(seedParam) || 1) + (mode === "endless" ? 97 : 0)
-      : (Math.random() * 1e9) >>> 0;
-    rng = seedParam != null && seedParam !== "" ? mulberry32(seed) : Math.random;
-
-    state = {
-      mode: mode,
-      phase: "buff",
-      prevPhase: "prep",
-      cells: makeCells(),
+    return {
+      id: id,
+      cells: cells,
       units: [],
-      enemies: [],
-      projectiles: [],
-      beams: [],
-      floaters: [],
-      particles: [],
-      incense: D.START_INCENSE,
-      hearts: 3,
-      wave: 0,
-      pendingWave: 1,
-      afterBuff: "prep",
+      tray: [null, null, null, null, null],
+      peaches: D.START_PEACH,
       summonCount: 0,
-      digCount: 0,
-      digMode: false,
-      buffs: [],
-      generalsFormed: 0,
-      blessChance: D.BLESS_CHANCE,
-      spawnQueue: [],
-      spawnTimer: 0,
-      waveTotal: 0,
-      waveSpawned: 0,
-      interlude: 0,
-      uid: 1,
-      eid: 1,
-      time: 0,
-      shake: 0,
-      mantraUntil: 0,
-      selectedBuff: null,
-      offered: [],
-      ended: false,
+      hp: D.BASE_HP,
+      maxHp: D.BASE_HP,
+      hurt: 0,
+      speedUntil: 0,
+      freezeUntil: 0,
+      rageUntil: 0,
+      fengshen: D.FENGSHEN_CHARGES,
+      items: { peach: 2, arms: 2, talisman: 2, bell: 1, fruit: 2 },
+      aiWait: 0.6,
       kills: 0,
     };
-    selectedUid = null;
-    drag = null;
-    offerBuffs();
-    showGameChrome(true);
+  }
+
+  function newRun() {
+    const seed = seedParam != null && seedParam !== ""
+      ? (Number(seedParam) || 1)
+      : (Math.random() * 1e9) >>> 0;
+    rng = seedParam != null && seedParam !== "" ? mulberry32(seed) : Math.random;
+    uidSeq = 1;
+    eidSeq = 1;
+    traySig = "";
+    state = {
+      phase: "combat",
+      prevPhase: "combat",
+      wave: 0,
+      pendingWave: 1,
+      interlude: 0,
+      time: 0,
+      player: makeSide("player"),
+      foe: makeSide("foe"),
+      enemies: [],
+      shots: [],
+      fx: [],
+      floaters: [],
+      spawnQ: [],
+      spawnTimer: 0,
+      ended: false,
+      won: false,
+      miaoshouCd: 0,
+    };
+    placeStarter(state.player);
+    placeStarter(state.foe);
+    startWave(1);
     hideAllScreens();
-    el.buff.classList.remove("hidden");
+    el.menu.classList.add("hidden");
+    drag = null;
+    hideGhost();
     resize();
     syncHud();
-    setStatus("先选一项本局机缘");
+    showToast("召唤字牌，拖到空格上守山");
   }
 
-  function hasBuff(id) {
-    return state && state.buffs.indexOf(id) >= 0;
-  }
-
-  function offerBuffs() {
-    const owned = state.buffs;
-    const pool = D.BUFFS.filter((b) => owned.indexOf(b.id) < 0);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = randInt(i + 1);
-      const tmp = pool[i];
-      pool[i] = pool[j];
-      pool[j] = tmp;
-    }
-    state.offered = pool.slice(0, Math.min(2, pool.length));
-    state.selectedBuff = state.offered.length === 1 ? state.offered[0].id : null;
-    renderBuffChoices();
-  }
-
-  function renderBuffChoices() {
-    el.buffChoices.innerHTML = "";
-    state.offered.forEach((b) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "buff-choice" + (state.selectedBuff === b.id ? " selected" : "");
-      btn.dataset.buffId = b.id;
-      btn.innerHTML = "<strong>" + b.name + "</strong><span>" + b.desc + "</span>";
-      btn.addEventListener("click", function () {
-        A.click();
-        state.selectedBuff = b.id;
-        renderBuffChoices();
-      });
-      el.buffChoices.appendChild(btn);
+  function placeStarter(side) {
+    const spots = side.id === "player"
+      ? [[3, 1, "gun"], [4, 2, "gong"], [3, 3, "qiang"]]
+      : [[4, 1, "gun"], [3, 2, "dao"], [4, 3, "gong"]];
+    spots.forEach((s) => {
+      addUnit(side, { kind: "soldier", key: s[2], char: D.SOLDIERS[s[2]].char, level: 1 }, s[0], s[1]);
     });
-    el.buffConfirm.disabled = !state.selectedBuff;
-  }
-
-  function confirmBuff() {
-    if (!state || !state.selectedBuff) return;
-    const id = state.selectedBuff;
-    if (state.buffs.indexOf(id) < 0) state.buffs.push(id);
-    if (id === "bless") applyBlessBuff();
-    A.click();
-    el.buff.classList.add("hidden");
-    if (state.afterBuff === "prep") startPrep();
-    else startWave(state.pendingWave);
-    syncHud();
-  }
-
-  function applyBlessBuff() {
-    state.blessChance = D.BLESS_CHANCE_BUFF;
-    const candidates = [];
-    for (let r = 0; r < D.ROWS; r++) {
-      for (let c = 0; c < D.COLS; c++) {
-        if (state.cells[r][c].type === "open") candidates.push(state.cells[r][c]);
-      }
-    }
-    if (!candidates.length) return;
-    const empty = candidates.filter((cell) => !unitAt(cell.col, cell.row));
-    const cell = pick(empty.length ? empty : candidates);
-    cell.type = "bless";
-    const p = R.cellCenter(layout, cell.col, cell.row);
-    burst(p.x, p.y, "#ffe08a", 16);
-    floatText(p.x, p.y - 10, "洞天福地", "#ffe08a", 16);
-    A.bless();
-  }
-
-  function startPrep() {
-    state.phase = "prep";
-    state.wave = 0;
-    state.interlude = 10;
-    state.pendingWave = 1;
-    showBanner("布阵");
-    setStatus("先征召兵牌，摆到路边。点「迎战」可提前开战");
-    syncHud();
   }
 
   function startWave(n) {
     state.phase = "combat";
     state.wave = n;
-    state.spawnQueue = D.buildWave(n);
-    state.spawnTimer = 0.35;
-    state.waveTotal = state.spawnQueue.length;
-    state.waveSpawned = 0;
-    state.digMode = false;
+    const spec = D.waveSpec(n);
+    state.spawnQ = [];
+    for (let i = 0; i < spec.count; i++) {
+      state.spawnQ.push({
+        hp: spec.hp,
+        speed: spec.speed,
+        boss: false,
+        path: i % 2 === 0 ? "L" : "R",
+        reward: spec.reward,
+      });
+    }
+    if (spec.boss) {
+      state.spawnQ.push({
+        hp: Math.round(spec.hp * 4.2),
+        speed: spec.speed * 0.72,
+        boss: true,
+        path: "L",
+        reward: 3,
+      });
+      state.spawnQ.push({
+        hp: Math.round(spec.hp * 4.2),
+        speed: spec.speed * 0.72,
+        boss: true,
+        path: "R",
+        reward: 3,
+      });
+    }
+    state.spawnTimer = 0.25;
     showBanner("第 " + n + " 波");
     A.wave();
-    setStatus(state.mode === "endless" ? "无尽妖山，守住这一波" : "妖怪来了，别让它们靠近山门");
     syncHud();
   }
 
-  function onWaveClear() {
-    const bonus = 12 + state.wave * 3;
-    addIncense(bonus);
-    if (state.mode === "normal" && state.wave >= D.NORMAL_WAVES) {
-      finish(true);
-      return;
+  function summonCost(side) {
+    return D.SUMMON_BASE + side.summonCount;
+  }
+
+  function trayFree(side) {
+    const idx = [];
+    side.tray.forEach((p, i) => { if (!p) idx.push(i); });
+    return idx;
+  }
+
+  function rollPiece(side) {
+    const roll = rand();
+    if (roll < 0.12 && !side.tray.some((p) => p && p.kind === "shovel")) {
+      return { kind: "shovel", char: "铲", level: 1 };
     }
-    state.phase = "interlude";
-    state.interlude = 2.8;
-    state.pendingWave = state.wave + 1;
-    showBanner("第 " + state.wave + " 波已守住");
-    setStatus("获得香火 " + bonus + "，准备下一波");
+    if (roll < 0.4) {
+      if (rand() < 0.12) return { kind: "frag", char: "棍", level: 1, fragGun: true };
+      return { kind: "frag", char: pick(D.FRAG_CHARS), level: 1 };
+    }
+    const key = pick(["gun", "gong", "qiang", "dao"]);
+    return { kind: "soldier", key: key, char: D.SOLDIERS[key].char, level: 1 };
+  }
+
+  function doSummon(side) {
+    if (!canAct() || !side) return false;
+    const free = trayFree(side);
+    if (!free.length) {
+      if (side.id === "player") showToast("卷轴已满，先把字牌摆上阵");
+      return false;
+    }
+    const cost = summonCost(side);
+    if (side.peaches < cost) {
+      if (side.id === "player") showToast("桃子不足");
+      return false;
+    }
+    side.peaches -= cost;
+    side.summonCount += 1;
+    free.forEach((i) => { side.tray[i] = rollPiece(side); });
+    if (side.id === "player") {
+      A.summon();
+      bumpPeach();
+      showToast("召唤完成，把字牌拖到空格");
+    }
     syncHud();
+    return true;
   }
 
-  function shouldOfferAfter(clearedWave) {
-    if (state.buffs.length >= D.BUFFS.length) return false;
-    if (state.mode === "normal") return clearedWave === 2 || clearedWave === 5 || clearedWave === 8;
-    return clearedWave > 0 && clearedWave % 3 === 0;
-  }
-
-  function advanceAfterInterlude() {
-    if (shouldOfferAfter(state.wave)) {
-      state.afterBuff = "wave";
-      state.phase = "buff";
-      offerBuffs();
-      el.buff.classList.remove("hidden");
-      setStatus("选择一项机缘");
-      return;
-    }
-    startWave(state.pendingWave);
-  }
-
-  function finish(won) {
-    if (!state || state.ended) return;
-    state.ended = true;
-    state.phase = won ? "victory" : "defeat";
-    state.digMode = false;
-    drag = null;
-    let record = false;
-    if (state.mode === "endless") {
-      const reached = state.wave;
-      if (reached > save.bestEndless) {
-        save.bestEndless = reached;
-        persist();
-        record = true;
-        refreshMenuBest();
-      }
-    }
-    el.end.classList.remove("hidden");
-    el.endRecord.classList.add("hidden");
-    el.toEndless.classList.add("hidden");
-    if (won) {
-      el.endTitle.textContent = "取经成功";
-      el.endBody.textContent = "山门未破，十波妖怪尽数退散。";
-      el.retry.textContent = "再走一程";
-      el.toEndless.classList.remove("hidden");
-      A.win();
-    } else {
-      el.endTitle.textContent = "山门失守";
-      el.endBody.textContent = "妖怪冲破了山门。你守到第 " + Math.max(1, state.wave) + " 波。";
-      el.retry.textContent = "再试一次";
-      if (state.mode === "endless") {
-        el.endRecord.textContent = record
-          ? "无尽新纪录：第 " + state.wave + " 波"
-          : "无尽最高：第 " + save.bestEndless + " 波";
-        el.endRecord.classList.remove("hidden");
-      }
-      A.lose();
-    }
-  }
-
-  function summonCost() {
-    return D.SUMMON_BASE + state.summonCount * D.SUMMON_STEP;
-  }
-
-  function digCost() {
-    return D.DIG_BASE + state.digCount * D.DIG_STEP;
-  }
-
-  function placeable(cell) {
-    return cell && (cell.type === "open" || cell.type === "bless");
-  }
-
-  function unitAt(col, row) {
-    for (let i = 0; i < state.units.length; i++) {
-      const u = state.units[i];
-      if (u.col === col && u.row === row) return u;
-    }
-    return null;
-  }
-
-  function emptyCells() {
-    const list = [];
-    for (let r = 0; r < D.ROWS; r++) {
-      for (let c = 0; c < D.COLS; c++) {
-        if (placeable(state.cells[r][c]) && !unitAt(c, r)) list.push({ col: c, row: r });
-      }
-    }
-    return list;
-  }
-
-  function nearPath(col, row) {
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const c = col + dc;
-        const r = row + dr;
-        if (c < 0 || r < 0 || c >= D.COLS || r >= D.ROWS) continue;
-        const t = state.cells[r][c].type;
-        if (t === "path" || t === "base") return true;
-      }
-    }
-    return false;
-  }
-
-  function fragmentsOnBoard() {
-    const set = {};
-    state.units.forEach((u) => {
-      if (u.kind === "fragment") set[u.key] = true;
-    });
-    return set;
-  }
-
-  function rollSummon() {
-    const wanxian = hasBuff("wanxian") && state.generalsFormed >= 3;
-    if (!wanxian && rand() < 0.64) {
-      return { kind: "soldier", key: pick(["dao", "qiang", "gong", "qi"]) };
-    }
-    const have = fragmentsOnBoard();
-    const keys = Object.keys(D.FRAGMENTS);
-    const weights = keys.map((k) => {
-      const def = D.FRAGMENTS[k];
-      const pairHere = !!have[def.pair];
-      const selfHere = !!have[k];
-      if (pairHere && !selfHere) return 9;
-      if (!selfHere && !pairHere) return 3;
-      if (selfHere && !pairHere) return 2;
-      return 1;
-    });
-    let total = 0;
-    weights.forEach((w) => { total += w; });
-    let roll = rand() * total;
-    for (let i = 0; i < keys.length; i++) {
-      roll -= weights[i];
-      if (roll <= 0) return { kind: "fragment", key: keys[i] };
-    }
-    return { kind: "fragment", key: keys[keys.length - 1] };
-  }
-
-  function makeUnit(kind, key, col, row) {
+  function addUnit(side, piece, col, row, col2, row2) {
     const unit = {
-      uid: state.uid++,
-      kind: kind,
-      key: key,
+      uid: uidSeq++,
+      kind: piece.kind,
+      key: piece.key || "",
+      char: piece.char,
+      fragGun: !!piece.fragGun,
+      level: piece.level || 1,
       col: col,
       row: row,
-      level: 1,
-      xp: 0,
-      cooldown: 0.2,
-      spellCd: 2.5,
-      weaponTier: 0,
-      pop: 0.28,
-      blessed: false,
+      col2: col2 == null ? col : col2,
+      row2: row2 == null ? row : row2,
+      cooldown: 0.15,
+      skillCd: 2.2,
+      pop: 0.25,
+      face: 1,
     };
-    state.units.push(unit);
+    side.units.push(unit);
+    occupy(side, unit);
     return unit;
   }
 
-  function doSummon() {
-    if (!canAct()) return;
-    const empties = emptyCells();
-    if (!empties.length) {
-      setStatus("没有空位，先合成或挖地");
-      return;
+  function occupy(side, unit) {
+    const a = side.cells[unit.row] && side.cells[unit.row][unit.col];
+    if (a) a.uid = unit.uid;
+    if (unit.kind === "general") {
+      const b = side.cells[unit.row2] && side.cells[unit.row2][unit.col2];
+      if (b) b.uid = unit.uid;
     }
-    const cost = summonCost();
-    if (state.incense < cost) {
-      setStatus("香火不足");
-      return;
-    }
-    const near = empties.filter((c) => nearPath(c.col, c.row));
-    const spot = pick(near.length ? near : empties);
-    const rolled = rollSummon();
-    state.incense -= cost;
-    state.summonCount += 1;
-    const unit = makeUnit(rolled.kind, rolled.key, spot.col, spot.row);
-    const p = R.cellCenter(layout, spot.col, spot.row);
-    burst(p.x, p.y, rolled.kind === "fragment" ? "#f0c14b" : "#f6efe2", 8);
-    A.summon();
-    if (rolled.kind === "fragment") {
-      const def = D.FRAGMENTS[rolled.key];
-      const mate = D.FRAGMENTS[def.pair];
-      setStatus("得到神字「" + def.char + "」，再找到「" + mate.char + "」可请出" + D.GENERALS[def.general].name);
-    } else {
-      setStatus("征召到" + D.SOLDIERS[rolled.key].name + "，拖到相同兵牌上可升级");
-    }
-    selectedUid = unit.uid;
-    syncHud();
   }
 
-  function doDig(col, row) {
-    const cell = state.cells[row] && state.cells[row][col];
-    if (!cell || cell.type !== "locked") {
-      setStatus("请点未开垦的土地");
-      return;
-    }
-    const cost = digCost();
-    if (state.incense < cost) {
-      setStatus("香火不足，挖不动");
-      return;
-    }
-    state.incense -= cost;
-    state.digCount += 1;
-    const blessed = rand() < state.blessChance;
-    cell.type = blessed ? "bless" : "open";
-    const p = R.cellCenter(layout, col, row);
-    burst(p.x, p.y, blessed ? "#ffe08a" : "#cbb892", 14);
-    if (blessed) {
-      floatText(p.x, p.y - 8, "洞天福地", "#ffe08a", 15);
-      A.bless();
-      setStatus("挖出洞天福地！站在上面升级快一倍");
-    } else {
-      A.dig();
-      setStatus("土地已开垦，可以布阵");
-    }
-    syncHud();
-  }
-
-  function canMerge(a, b) {
-    if (!a || !b || a.uid === b.uid) return false;
-    if (a.kind === "soldier" && b.kind === "soldier") {
-      return a.key === b.key && a.level === b.level && a.level < D.SOLDIER_MAX;
-    }
-    if (a.kind === "general" && b.kind === "general") {
-      return a.key === b.key && a.level === b.level && a.level < D.GENERAL_MAX;
-    }
-    if (a.kind === "fragment" && b.kind === "fragment") {
-      return D.FRAGMENTS[a.key].pair === b.key;
-    }
-    return false;
-  }
-
-  function removeUnit(uid) {
-    state.units = state.units.filter((u) => u.uid !== uid);
-    if (selectedUid === uid) selectedUid = null;
-  }
-
-  function grantXp(unit, amount) {
-    if (!unit || unit.kind === "fragment") return;
-    const max = unit.kind === "general" ? D.GENERAL_MAX : D.SOLDIER_MAX;
-    if (unit.level >= max) return;
-    const cell = state.cells[unit.row][unit.col];
-    const mul = cell && cell.type === "bless" ? 2 : 1;
-    unit.xp += amount * mul;
-    let need = unit.kind === "general" ? D.generalXpNeed(unit.level) : D.soldierXpNeed(unit.level);
-    while (unit.level < max && unit.xp >= need) {
-      unit.xp -= need;
-      unit.level += 1;
-      unit.pop = 0.25;
-      const p = R.cellCenter(layout, unit.col, unit.row);
-      floatText(p.x, p.y - 16, "升级", "#ffe08a", 14);
-      need = unit.kind === "general" ? D.generalXpNeed(unit.level) : D.soldierXpNeed(unit.level);
-    }
-    if (unit.level >= max) unit.xp = 0;
-  }
-
-  function resolveDrop(from, toCol, toRow) {
-    const targetCell = state.cells[toRow] && state.cells[toRow][toCol];
-    if (!placeable(targetCell)) {
-      setStatus("这里放不下");
-      return;
-    }
-    const target = unitAt(toCol, toRow);
-    if (!target) {
-      from.col = toCol;
-      from.row = toRow;
-      selectedUid = from.uid;
-      return;
-    }
-    if (target.uid === from.uid) return;
-
-    if (canMerge(from, target)) {
-      mergeUnits(from, target);
-      return;
-    }
-
-    if (from.kind === "soldier" && target.kind === "soldier" && from.key === target.key && from.level !== target.level) {
-      setStatus("等级相同才能合成");
-    } else if (from.kind === "fragment" && target.kind === "fragment" && from.key === target.key) {
-      setStatus("相同神字不能合成，去找另一半");
-    } else if (from.kind === "fragment" || target.kind === "fragment") {
-      setStatus("神字要和对应的另一半合在一起");
-    } else if (
-      (from.kind === "soldier" && target.kind === "soldier" && from.level >= D.SOLDIER_MAX && from.key === target.key) ||
-      (from.kind === "general" && target.kind === "general" && from.key === target.key && from.level >= D.GENERAL_MAX)
-    ) {
-      setStatus("已经升到最高");
-    }
-
-    const fc = from.col;
-    const fr = from.row;
-    from.col = target.col;
-    from.row = target.row;
-    target.col = fc;
-    target.row = fr;
-    selectedUid = from.uid;
-  }
-
-  function mergeUnits(from, target) {
-    const p = R.cellCenter(layout, target.col, target.row);
-    if (from.kind === "fragment") {
-      const generalKey = D.FRAGMENTS[from.key].general;
-      removeUnit(from.uid);
-      removeUnit(target.uid);
-      const general = makeUnit("general", generalKey, target.col, target.row);
-      if (hasBuff("weapon")) general.weaponTier = 1;
-      state.generalsFormed += 1;
-      save.codex[generalKey] = true;
-      persist();
-      general.pop = 0.4;
-      burst(p.x, p.y, "#ffe08a", 22);
-      floatText(p.x, p.y - 18, D.GENERALS[generalKey].name + "降临", "#ffe08a", 16);
-      A.general();
-      selectedUid = general.uid;
-      if (hasBuff("wanxian") && state.generalsFormed === 3) {
-        setStatus("三名神将已齐，万仙来朝：此后征召皆为神字");
-      } else {
-        setStatus(D.GENERALS[generalKey].name + "已就位，" + D.GENERALS[generalKey].blurb);
+  function clearOccupy(side, unit) {
+    side.units.forEach(() => {});
+    for (let r = 0; r < D.ROWS; r++) {
+      for (let c = 0; c < D.COLS; c++) {
+        if (side.cells[r][c].uid === unit.uid) side.cells[r][c].uid = 0;
       }
-      syncHud();
-      return;
     }
-
-    const nextLevel = target.level + 1;
-    const xp = Math.floor((from.xp + target.xp) * 0.35);
-    const weapon = Math.max(from.weaponTier || 0, target.weaponTier || 0) + (target.kind === "general" && hasBuff("weapon") ? 1 : 0);
-    removeUnit(from.uid);
-    target.level = nextLevel;
-    target.xp = xp;
-    target.weaponTier = weapon;
-    target.cooldown = 0.1;
-    target.pop = 0.32;
-    grantXp(target, 0);
-    burst(p.x, p.y, "#fff4cc", 12);
-    const label = target.kind === "general" ? D.GENERALS[target.key].name : D.SOLDIERS[target.key].name;
-    floatText(p.x, p.y - 16, label + " " + target.level + "级", "#fff6d8", 14);
-    A.merge();
-    selectedUid = target.uid;
-    setStatus(label + "升到 " + target.level + " 级");
-    syncHud();
   }
 
-  function unitDef(unit) {
-    if (unit.kind === "soldier") return D.SOLDIERS[unit.key];
-    if (unit.kind === "general") return D.GENERALS[unit.key];
+  function unitByUid(side, uid) {
+    return side.units.find((u) => u.uid === uid) || null;
+  }
+
+  function unitAt(side, col, row) {
+    const cell = side.cells[row] && side.cells[row][col];
+    if (!cell || !cell.uid) return null;
+    return unitByUid(side, cell.uid);
+  }
+
+  function removeUnit(side, uid) {
+    const unit = unitByUid(side, uid);
+    if (!unit) return;
+    clearOccupy(side, unit);
+    side.units = side.units.filter((u) => u.uid !== uid);
+  }
+
+  function inGrid(col, row) {
+    return col >= D.GRID_C0 && col <= D.GRID_C1 && row >= 0 && row < D.ROWS;
+  }
+
+  function canPlaceCell(side, col, row, ignoreUid) {
+    if (!inGrid(col, row)) return false;
+    const cell = side.cells[row][col];
+    if (cell.path || cell.locked) return false;
+    if (cell.uid && cell.uid !== ignoreUid) return false;
+    return true;
+  }
+
+  function sameSoldier(a, b) {
+    return a && b && a.kind === "soldier" && b.kind === "soldier" && a.key === b.key && a.level === b.level && a.level < D.SOLDIER_MAX;
+  }
+
+  function generalByChars(a, b) {
+    const keys = Object.keys(D.GENERALS);
+    for (let i = 0; i < keys.length; i++) {
+      const g = D.GENERALS[keys[i]];
+      if (g.a === a.char && g.b === b.char) {
+        if (g.needsFragGun && !a.fragGun) continue;
+        if (a.kind !== "frag" || b.kind !== "frag") continue;
+        return g;
+      }
+    }
     return null;
   }
 
-  function pitch() {
-    return layout.cs + layout.gap;
-  }
-
-  function auraMul(unit) {
-    let best = 1;
-    const uc = R.cellCenter(layout, unit.col, unit.row);
-    state.units.forEach((other) => {
-      if (other.kind !== "general" || other.key !== "tangseng") return;
-      if (other.uid === unit.uid) return;
-      const oc = R.cellCenter(layout, other.col, other.row);
-      const dist = Math.hypot(uc.x - oc.x, uc.y - oc.y);
-      if (dist <= pitch() * 2.5) {
-        const power = D.GENERALS.tangseng.auraPower * (1 + (other.level - 1) * 0.35);
-        best = Math.max(best, 1 + power);
+  function tryFormGenerals(side) {
+    let formed = false;
+    const frags = side.units.filter((u) => u.kind === "frag");
+    for (let i = 0; i < frags.length; i++) {
+      const a = frags[i];
+      if (!unitByUid(side, a.uid)) continue;
+      const dirs = [[1, 0], [0, 1]];
+      for (let d = 0; d < dirs.length; d++) {
+        const b = unitAt(side, a.col + dirs[d][0], a.row + dirs[d][1]);
+        if (!b || b.kind !== "frag") continue;
+        const g = generalByChars(a, b);
+        if (!g) continue;
+        const col = a.col;
+        const row = a.row;
+        const col2 = b.col;
+        const row2 = b.row;
+        removeUnit(side, a.uid);
+        removeUnit(side, b.uid);
+        const gen = addUnit(side, { kind: "general", key: g.key, char: g.name, level: 1 }, col, row, col2, row2);
+        gen.pop = 0.4;
+        formed = true;
+        const p = unitCenter(side, gen);
+        floatText(p.x, p.y - 16, g.name, g.color, 16);
+        burst(p.x, p.y, g.aura, 16);
+        if (side.id === "player") {
+          A.general();
+          showToast(g.name + "出阵，" + g.skill);
+        }
+        break;
       }
-    });
-    if (state.time < state.mantraUntil) best *= 1.3;
-    return best;
+    }
+    return formed;
   }
 
-  function statsOf(unit) {
-    const def = unitDef(unit);
+  function placePiece(side, piece, col, row) {
+    const target = unitAt(side, col, row);
+    if (piece.kind === "shovel") {
+      const cell = side.cells[row] && side.cells[row][col];
+      if (!cell || !cell.locked) return false;
+      cell.locked = false;
+      const p = cellCenter(side.id, col, row);
+      burst(p.x, p.y, "#d7e4c8", 12);
+      if (side.id === "player") {
+        A.dig();
+        showToast("土地已开垦");
+      }
+      return true;
+    }
+    if (target && sameSoldier(piece, target)) {
+      target.level += 1;
+      target.pop = 0.3;
+      const p = unitCenter(side, target);
+      floatText(p.x, p.y - 14, target.char + target.level, "#fff6d8", 14);
+      if (side.id === "player") A.merge();
+      return true;
+    }
+    if (!canPlaceCell(side, col, row, 0)) return false;
+    addUnit(side, piece, col, row);
+    tryFormGenerals(side);
+    return true;
+  }
+
+  function moveUnit(side, unit, col, row) {
+    if (unit.kind === "general") {
+      const dc = unit.col2 - unit.col;
+      const dr = unit.row2 - unit.row;
+      const c2 = col + dc;
+      const r2 = row + dr;
+      if (!canPlaceCell(side, col, row, unit.uid) || !canPlaceCell(side, c2, r2, unit.uid)) return false;
+      clearOccupy(side, unit);
+      unit.col = col;
+      unit.row = row;
+      unit.col2 = c2;
+      unit.row2 = r2;
+      occupy(side, unit);
+      return true;
+    }
+    const target = unitAt(side, col, row);
+    if (target && target.uid !== unit.uid && sameSoldier(unit, target)) {
+      removeUnit(side, unit.uid);
+      target.level += 1;
+      target.pop = 0.3;
+      const p = unitCenter(side, target);
+      floatText(p.x, p.y - 14, target.char + target.level, "#fff6d8", 14);
+      if (side.id === "player") A.merge();
+      return true;
+    }
+    if (target && target.uid !== unit.uid) {
+      if (unit.kind === "frag" || target.kind === "frag") {
+        if (!canPlaceCell(side, unit.col, unit.row, unit.uid)) return false;
+        const tc = target.col;
+        const tr = target.row;
+        if (target.kind === "general") return false;
+        clearOccupy(side, unit);
+        clearOccupy(side, target);
+        const uc = unit.col;
+        const ur = unit.row;
+        unit.col = tc;
+        unit.row = tr;
+        target.col = uc;
+        target.row = ur;
+        occupy(side, unit);
+        occupy(side, target);
+        tryFormGenerals(side);
+        return true;
+      }
+      return false;
+    }
+    if (!canPlaceCell(side, col, row, unit.uid)) return false;
+    clearOccupy(side, unit);
+    unit.col = col;
+    unit.row = row;
+    unit.col2 = col;
+    unit.row2 = row;
+    occupy(side, unit);
+    tryFormGenerals(side);
+    return true;
+  }
+
+  function discardUnit(side, unit) {
+    removeUnit(side, unit.uid);
+    if (side.id === "player") showToast("已弃入砚台");
+  }
+
+  function cellCenter(sideId, col, row) {
+    const o = cellOrigin(sideId, col, row);
+    return { x: o.x + layout.cs / 2, y: o.y + layout.cs / 2 };
+  }
+
+  function cellOrigin(sideId, col, row) {
+    const rr = sideId === "player" ? row : (D.ROWS - 1 - row);
+    const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
+    return {
+      x: layout.ox + col * layout.cs,
+      y: oy + rr * layout.cs,
+    };
+  }
+
+  function unitCenter(side, unit) {
+    const a = cellCenter(side.id, unit.col, unit.row);
+    if (unit.kind !== "general") return a;
+    const b = cellCenter(side.id, unit.col2, unit.row2);
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
+  function pathPoint(sideId, path, t) {
+    const col = path === "L" ? 0 : D.COLS - 1;
+    const u = Math.max(0, Math.min(1, t));
+    const rowF = u * (D.ROWS - 1);
+    const r0 = Math.floor(rowF);
+    const r1 = Math.min(D.ROWS - 1, r0 + 1);
+    const f = rowF - r0;
+    const a = cellCenter(sideId, col, r0);
+    const b = cellCenter(sideId, col, r1);
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  }
+
+  function statsOf(unit, side) {
+    let def = null;
+    if (unit.kind === "soldier") def = D.SOLDIERS[unit.key];
+    else if (unit.kind === "general") def = D.GENERALS[unit.key];
     if (!def) return null;
-    const growth = unit.kind === "soldier" ? 1.68 : 1.85;
+    const growth = unit.kind === "soldier" ? 1.55 : 1.42;
     let dmg = def.dmg * Math.pow(growth, unit.level - 1);
-    if (unit.weaponTier) dmg *= 1 + 0.55 * unit.weaponTier;
-    if (hasBuff("brothers") && (unit.key === "wukong" || unit.key === "nezha")) dmg *= 2;
     let interval = def.interval * Math.pow(0.94, unit.level - 1);
-    if (hasBuff("taiyi")) interval *= 0.8;
-    interval /= auraMul(unit);
+    if (state.time < side.speedUntil) interval *= 0.62;
+    if (state.time < side.rageUntil) dmg *= 1.35;
     return {
       dmg: dmg,
       interval: interval,
-      range: def.range * pitch(),
-      splash: (def.splash || 0) * pitch(),
-      pierce: def.pierce || 1,
+      range: def.range * layout.cs,
       style: def.style,
-      stun: def.stun || 0,
-      slow: def.slow || 0,
-      execute: def.execute || 0,
-      trueDmg: !!def.trueDmg,
-      spell: def.spell,
-      spellCd: def.spellCd || 8,
+      skill: def.skill,
+      skillCd: def.skillCd || 8,
     };
   }
 
-  function enemyPos(enemy) {
-    const a = path[enemy.seg];
-    const b = path[Math.min(enemy.seg + 1, path.length - 1)];
-    if (!a || !b) return { x: 0, y: 0 };
-    return {
-      x: a.x + (b.x - a.x) * enemy.segT,
-      y: a.y + (b.y - a.y) * enemy.segT,
-    };
+  function enemiesOf(sideId) {
+    return state.enemies.filter((e) => e.side === sideId && e.hp > 0 && !e.dead);
   }
 
-  function spawnEnemy(spec) {
-    const def = D.ENEMIES[spec.type];
-    state.enemies.push({
-      id: state.eid++,
-      type: spec.type,
-      hp: spec.hp,
-      maxHp: spec.hp,
-      speed: spec.speed,
-      reward: spec.reward,
-      xp: spec.xp,
-      seg: 0,
-      segT: 0,
-      stunUntil: 0,
-      slowUntil: 0,
-      slow: 0,
-      flash: 0,
-      r: def.r,
-      mark: 0,
-    });
-    state.waveSpawned += 1;
-  }
-
-  function damageEnemy(enemy, amount, killer, opts) {
-    if (!enemy || enemy.hp <= 0) return;
-    let dmg = amount;
-    if (enemy.mark > 0 && !(opts && opts.spell)) dmg *= 1.3;
-    if (opts && opts.execute && enemy.hp / enemy.maxHp <= opts.execute) dmg = enemy.hp;
-    enemy.hp -= dmg;
-    enemy.flash = 0.08;
-    if (enemy.mark > 0) enemy.mark -= 1;
-    const pos = enemyPos(enemy);
-    floatText(pos.x, pos.y - 12, String(Math.round(dmg)), "#fff4d0", 11);
-    if (opts && opts.stun) enemy.stunUntil = Math.max(enemy.stunUntil, state.time + opts.stun);
-    if (opts && opts.slow) {
-      enemy.slow = Math.max(enemy.slow, opts.slow);
-      enemy.slowUntil = Math.max(enemy.slowUntil, state.time + 2.2);
-    }
-    if (enemy.hp <= 0) {
-      enemy.hp = 0;
-      enemy.dead = true;
-      state.kills += 1;
-      addIncense(enemy.reward);
-      if (killer) grantXp(killer, enemy.xp);
-      burst(pos.x, pos.y, "#f0c14b", 7);
-    }
-  }
-
-  function addIncense(n) {
-    state.incense += n;
-    el.incenseBox.classList.remove("bump");
-    void el.incenseBox.offsetWidth;
-    el.incenseBox.classList.add("bump");
-  }
-
-  function enemiesInRange(unit, range) {
-    const c = R.cellCenter(layout, unit.col, unit.row);
+  function inRange(side, unit, range) {
+    const c = unitCenter(side, unit);
     const list = [];
-    state.enemies.forEach((e) => {
-      if (e.dead || e.hp <= 0) return;
-      const p = enemyPos(e);
+    enemiesOf(side.id).forEach((e) => {
+      const p = pathPoint(side.id, e.path, e.t);
       const d = Math.hypot(p.x - c.x, p.y - c.y);
-      if (d <= range + e.r) list.push({ e: e, d: d, p: p });
+      if (d <= range + 10) list.push({ e: e, d: d, p: p });
     });
     list.sort((a, b) => a.d - b.d);
     return list;
   }
 
-  function fireAt(unit, st, target) {
-    const c = R.cellCenter(layout, unit.col, unit.row);
-    const instant = st.style === "slash" || st.style === "smash" || st.style === "rake" || st.style === "beam" || st.style === "staffhit";
-    if (st.style === "beam") {
-      const dx = target.p.x - c.x;
-      const dy = target.p.y - c.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len;
-      const uy = dy / len;
-      let far = target.p;
-      state.enemies.forEach((e) => {
-        if (e.dead || e.hp <= 0) return;
-        const p = enemyPos(e);
-        const vx = p.x - c.x;
-        const vy = p.y - c.y;
-        const proj = vx * ux + vy * uy;
-        if (proj < 0 || proj > st.range + 8) return;
-        const dist = Math.abs(vx * uy - vy * ux);
-        if (dist <= 22 + e.r * 0.3) {
-          damageEnemy(e, st.dmg, unit, {});
-          if (proj > Math.hypot(far.x - c.x, far.y - c.y)) far = p;
-        }
+  function damageEnemy(enemy, amount, side) {
+    if (!enemy || enemy.hp <= 0) return;
+    enemy.hp -= amount;
+    enemy.flash = 0.08;
+    const p = pathPoint(enemy.side, enemy.path, enemy.t);
+    floatText(p.x, p.y - 10, String(Math.round(amount)), "#fff4d0", 11);
+    if (enemy.hp <= 0) {
+      enemy.hp = 0;
+      enemy.dead = true;
+      side.kills += 1;
+      side.peaches += enemy.reward;
+      burst(p.x, p.y, "#f0c14b", 6);
+      if (side.id === "player") bumpPeach();
+    }
+  }
+
+  function fireAt(side, unit, st, target) {
+    const c = unitCenter(side, unit);
+    unit.face = target.p.x >= c.x ? 1 : -1;
+    if (st.style === "arrow" || st.style === "wheel") {
+      state.shots.push({
+        x: c.x, y: c.y, tx: target.e.id, side: side.id,
+        speed: st.style === "arrow" ? 380 : 300,
+        dmg: st.dmg, style: st.style,
+        ang: Math.atan2(target.p.y - c.y, target.p.x - c.x),
       });
-      state.beams.push({
-        x1: c.x, y1: c.y,
-        x2: c.x + ux * Math.min(st.range, Math.hypot(far.x - c.x, far.y - c.y) + 16),
-        y2: c.y + uy * Math.min(st.range, Math.hypot(far.x - c.x, far.y - c.y) + 16),
-        life: 0.16, maxLife: 0.16,
+    } else {
+      damageEnemy(target.e, st.dmg, side);
+      state.fx.push({
+        kind: "swing",
+        x1: c.x, y1: c.y, x2: target.p.x, y2: target.p.y,
+        life: 0.12, maxLife: 0.12, style: st.style,
       });
       A.hit();
-      return;
     }
+    unit.cooldown = st.interval;
+  }
 
-    if (instant) {
-      const hitOpts = { stun: st.stun, slow: st.slow, execute: st.execute };
-      damageEnemy(target.e, st.dmg, unit, hitOpts);
-      if (st.splash > 0) {
-        state.enemies.forEach((e) => {
-          if (e === target.e || e.dead || e.hp <= 0) return;
-          const p = enemyPos(e);
-          if (Math.hypot(p.x - target.p.x, p.y - target.p.y) <= st.splash) {
-            damageEnemy(e, st.dmg * 0.55, unit, { stun: st.stun * 0.6 });
-          }
-        });
-      }
-      if (st.pierce > 1) {
-        const extra = enemiesInRange(unit, st.range).filter((it) => it.e !== target.e).slice(0, st.pierce - 1);
-        extra.forEach((it) => damageEnemy(it.e, st.dmg * 0.7, unit, {}));
-      }
-      state.beams.push({ x1: c.x, y1: c.y, x2: target.p.x, y2: target.p.y, life: 0.1, maxLife: 0.1 });
-      A.hit();
-      return;
+  function castSkill(side, unit, st) {
+    const def = D.GENERALS[unit.key];
+    const c = unitCenter(side, unit);
+    const list = inRange(side, unit, st.range * 1.25);
+    if (!list.length) return false;
+    A.skill();
+    floatText(c.x, c.y - layout.cs * 0.7, def.skill, def.color, 13);
+    burst(c.x, c.y, def.aura, 14);
+    if (unit.key === "wukong" || unit.key === "gunwang") {
+      list.forEach((it) => damageEnemy(it.e, st.dmg * 1.6, side));
+    } else if (unit.key === "yanwang" || unit.key === "jianying") {
+      list.slice(0, 4).forEach((it) => damageEnemy(it.e, st.dmg * 1.8, side));
+    } else if (unit.key === "xiongdi" || unit.key === "muzha") {
+      list.forEach((it) => {
+        damageEnemy(it.e, st.dmg * 0.9, side);
+        it.e.stunUntil = state.time + 1.1;
+      });
+    } else {
+      list.slice(0, 6).forEach((it) => damageEnemy(it.e, st.dmg * 1.35, side));
     }
+    let cd = st.skillCd;
+    if (state.time < side.speedUntil) cd *= 0.75;
+    unit.skillCd = cd;
+    return true;
+  }
 
-    state.projectiles.push({
-      x: c.x,
-      y: c.y,
-      tx: target.e.id,
-      speed: st.style === "arrow" ? 420 : 340,
-      dmg: st.dmg,
-      style: st.style,
-      splash: st.splash,
-      stun: st.stun,
-      slow: st.slow,
-      execute: st.execute,
-      pierce: st.pierce,
-      killer: unit.uid,
-      ang: Math.atan2(target.p.y - c.y, target.p.x - c.x),
-      hitIds: {},
+  function spawnEnemy(spec, sideId) {
+    state.enemies.push({
+      id: eidSeq++,
+      side: sideId,
+      path: spec.path,
+      t: 0,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      speed: spec.speed,
+      boss: !!spec.boss,
+      reward: spec.reward,
+      flash: 0,
+      stunUntil: 0,
     });
   }
 
-  function castSpell(unit, st) {
-    const c = R.cellCenter(layout, unit.col, unit.row);
-    const spell = st.spell;
-    A.spell();
-    floatText(c.x, c.y - layout.cs * 0.6, "法相", "#ffe08a", 14);
-    burst(c.x, c.y, "#ffe08a", 18);
+  function leak(enemy) {
+    const side = enemy.side === "player" ? state.player : state.foe;
+    enemy.dead = true;
+    const dmg = enemy.boss ? 2 : 1;
+    side.hp = Math.max(0, side.hp - dmg);
+    side.hurt = 0.8;
+    A.leak();
+    const base = basePos(side.id);
+    floatText(base.x, base.y - 18, "危机", "#ff8d84", 14);
+  }
 
-    if (spell === "staff") {
-      const list = enemiesInRange(unit, st.range * 1.15);
-      if (!list.length) return;
-      const target = list[0];
-      const dx = target.p.x - c.x;
-      const dy = target.p.y - c.y;
-      const len = Math.hypot(dx, dy) || 1;
-      state.enemies.forEach((e) => {
-        if (e.dead || e.hp <= 0) return;
-        const p = enemyPos(e);
-        const vx = p.x - c.x;
-        const vy = p.y - c.y;
-        const proj = (vx * dx + vy * dy) / len;
-        const dist = Math.abs(vx * dy - vy * dx) / len;
-        if (proj > -10 && proj < st.range * 1.2 && dist < 36) damageEnemy(e, st.dmg * 2.1, unit, { spell: true });
-      });
-      state.beams.push({ x1: c.x, y1: c.y, x2: target.p.x, y2: target.p.y, life: 0.28, maxLife: 0.28 });
-    } else if (spell === "ring") {
-      enemiesInRange(unit, st.range * 1.2).slice(0, 6).forEach((it) => {
-        damageEnemy(it.e, st.dmg * 1.35, unit, { spell: true });
-      });
-    } else if (spell === "shout") {
-      enemiesInRange(unit, st.range * 1.35).forEach((it) => {
-        damageEnemy(it.e, st.dmg * 0.8, unit, { spell: true, stun: 1.6 });
-      });
-    } else if (spell === "reap") {
-      enemiesInRange(unit, st.range * 1.15).forEach((it) => {
-        if (it.e.hp / it.e.maxHp <= 0.34) damageEnemy(it.e, it.e.hp, unit, { spell: true });
-        else damageEnemy(it.e, st.dmg * 0.7, unit, { spell: true });
-      });
-    } else if (spell === "eye") {
-      state.enemies.forEach((e) => {
-        if (e.dead || e.hp <= 0) return;
-        e.mark = 3;
-        damageEnemy(e, st.dmg * 0.55, unit, { spell: true });
-      });
-    } else if (spell === "mantra") {
-      state.mantraUntil = state.time + 4;
-      state.enemies.forEach((e) => {
-        if (e.dead || e.hp <= 0) return;
-        e.slow = Math.max(e.slow, 0.48);
-        e.slowUntil = Math.max(e.slowUntil, state.time + 4);
-      });
-    }
+  function basePos(sideId) {
+    if (sideId === "player") return cellCenter("player", D.COLS - 1, D.ROWS - 1);
+    return cellCenter("foe", 0, D.ROWS - 1);
   }
 
   function updateCombat(dt) {
-    if (state.phase === "combat") {
-      state.spawnTimer -= dt;
-      if (state.spawnQueue.length && state.spawnTimer <= 0) {
-        spawnEnemy(state.spawnQueue.shift());
-        state.spawnTimer = state.mode === "endless" && state.wave > D.NORMAL_WAVES
-          ? 0.42
-          : (state.wave % 5 === 0 ? 0.62 : 0.7);
-      }
-
-      state.enemies.forEach((enemy) => {
-        if (enemy.dead) return;
-        if (enemy.flash > 0) enemy.flash -= dt;
-        let speed = enemy.speed;
-        if (state.time < enemy.stunUntil) speed = 0;
-        else if (state.time < enemy.slowUntil) speed *= 1 - enemy.slow;
-        let remain = speed * dt;
-        while (remain > 0 && enemy.seg < path.length - 1) {
-          const a = path[enemy.seg];
-          const b = path[enemy.seg + 1];
-          const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-          const left = (1 - enemy.segT) * segLen;
-          if (remain >= left) {
-            remain -= left;
-            enemy.seg += 1;
-            enemy.segT = 0;
-          } else {
-            enemy.segT += remain / segLen;
-            remain = 0;
-          }
-        }
-        if (enemy.seg >= path.length - 1) {
-          enemy.dead = true;
-          enemy.leaked = true;
-          state.hearts -= 1;
-          state.shake = 0.28;
-          A.leak();
-          const base = path[path.length - 1];
-          floatText(base.x, base.y - 24, "失守", "#ff8d84", 14);
-        }
-      });
-
-      state.units.forEach((unit) => {
-        if (unit.kind === "fragment") return;
-        const st = statsOf(unit);
-        if (!st) return;
-        unit.cooldown -= dt;
-        unit.spellCd -= dt;
-        const golden = unit.kind === "general" && unit.level >= D.GENERAL_MAX;
-        if (golden && hasBuff("yuanshen") && unit.spellCd <= 0) {
-          const nearby = enemiesInRange(unit, st.range * 1.2);
-          if (nearby.length || st.spell === "eye" || st.spell === "mantra") {
-            if (nearby.length || state.enemies.some((e) => !e.dead && e.hp > 0)) {
-              castSpell(unit, st);
-              let cd = st.spellCd;
-              if (hasBuff("taiyi")) cd *= 0.8;
-              unit.spellCd = cd;
-            }
-          }
-        }
-        if (unit.cooldown > 0) return;
-        const list = enemiesInRange(unit, st.range);
-        if (!list.length) return;
-        let target = list[0];
-        if (st.execute) {
-          const weak = list.find((it) => it.e.hp / it.e.maxHp <= st.execute);
-          if (weak) target = weak;
-        }
-        fireAt(unit, st, target);
-        unit.cooldown = st.interval;
-      });
-
-      state.projectiles.forEach((p) => {
-        const target = state.enemies.find((e) => e.id === p.tx && !e.dead && e.hp > 0);
-        let tx;
-        let ty;
-        if (target) {
-          const pos = enemyPos(target);
-          tx = pos.x;
-          ty = pos.y;
-        } else {
-          tx = p.x + Math.cos(p.ang) * 40;
-          ty = p.y + Math.sin(p.ang) * 40;
-        }
-        const dx = tx - p.x;
-        const dy = ty - p.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const step = p.speed * dt;
-        p.ang = Math.atan2(dy, dx);
-        if (dist <= step + 8) {
-          p.x = tx;
-          p.y = ty;
-          if (target) {
-            const killer = state.units.find((u) => u.uid === p.killer) || null;
-            damageEnemy(target, p.dmg, killer, { stun: p.stun, slow: p.slow, execute: p.execute });
-            if (p.splash > 0) {
-              state.enemies.forEach((e) => {
-                if (e.id === target.id || e.dead || e.hp <= 0) return;
-                const ep = enemyPos(e);
-                if (Math.hypot(ep.x - p.x, ep.y - p.y) <= p.splash) {
-                  damageEnemy(e, p.dmg * 0.6, killer, {});
-                }
-              });
-            }
-          }
-          p.dead = true;
-        } else {
-          p.x += (dx / dist) * step;
-          p.y += (dy / dist) * step;
-        }
-      });
-
-      state.enemies = state.enemies.filter((e) => !e.dead);
-      state.projectiles = state.projectiles.filter((p) => !p.dead);
-
-      if (state.hearts <= 0) {
-        state.hearts = 0;
-        finish(false);
-        return;
-      }
-      if (!state.spawnQueue.length && !state.enemies.length) onWaveClear();
-    }
-
-    if (state.phase === "prep" || state.phase === "interlude") {
+    if (state.phase === "interlude") {
       state.interlude -= dt;
       if (state.interlude <= 0) {
-        if (state.phase === "prep") startWave(1);
-        else advanceAfterInterlude();
+        if (state.wave >= D.WAVES) finish(true, "waves");
+        else startWave(state.wave + 1);
+      }
+      return;
+    }
+    if (state.phase !== "combat") return;
+
+    state.spawnTimer -= dt;
+    if (state.spawnQ.length && state.spawnTimer <= 0) {
+      const spec = state.spawnQ.shift();
+      spawnEnemy(spec, "player");
+      spawnEnemy({
+        hp: spec.hp, speed: spec.speed, boss: spec.boss, path: spec.path, reward: spec.reward,
+      }, "foe");
+      state.spawnTimer = state.wave >= 8 ? 0.48 : 0.62;
+    }
+
+    state.enemies.forEach((enemy) => {
+      if (enemy.dead) return;
+      if (enemy.flash > 0) enemy.flash -= dt;
+      const side = enemy.side === "player" ? state.player : state.foe;
+      let spd = enemy.speed;
+      if (state.time < enemy.stunUntil) spd = 0;
+      if (state.time < side.freezeUntil) spd = 0;
+      const pathLen = layout.cs * (D.ROWS - 1);
+      enemy.t += (spd * dt) / Math.max(1, pathLen);
+      if (enemy.t >= 1) leak(enemy);
+    });
+
+    [state.player, state.foe].forEach((side) => {
+      side.units.forEach((unit) => {
+        if (unit.kind === "frag") return;
+        const st = statsOf(unit, side);
+        if (!st) return;
+        unit.cooldown -= dt;
+        unit.skillCd -= dt;
+        const list = inRange(side, unit, st.range);
+        unit.sleep = list.length === 0;
+        if (unit.kind === "general" && unit.skillCd <= 0 && list.length) castSkill(side, unit, st);
+        if (unit.cooldown > 0 || !list.length) return;
+        fireAt(side, unit, st, list[0]);
+      });
+    });
+
+    state.shots.forEach((p) => {
+      const target = state.enemies.find((e) => e.id === p.tx && !e.dead && e.hp > 0);
+      let tx;
+      let ty;
+      if (target) {
+        const pos = pathPoint(target.side, target.path, target.t);
+        tx = pos.x;
+        ty = pos.y;
+      } else {
+        tx = p.x + Math.cos(p.ang) * 30;
+        ty = p.y + Math.sin(p.ang) * 30;
+      }
+      const dx = tx - p.x;
+      const dy = ty - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const step = p.speed * dt;
+      p.ang = Math.atan2(dy, dx);
+      if (dist <= step + 8) {
+        if (target) {
+          const side = target.side === "player" ? state.player : state.foe;
+          damageEnemy(target, p.dmg, side);
+        }
+        p.dead = true;
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+      }
+    });
+
+    state.enemies = state.enemies.filter((e) => !e.dead);
+    state.shots = state.shots.filter((p) => !p.dead);
+
+    if (state.player.hp <= 0) {
+      finish(false, "base");
+      return;
+    }
+    if (state.foe.hp <= 0) {
+      finish(true, "foe");
+      return;
+    }
+    if (!state.spawnQ.length && !state.enemies.length) {
+      state.player.peaches += 4;
+      state.foe.peaches += 4;
+      if (state.wave >= D.WAVES) {
+        finish(true, "waves");
+        return;
+      }
+      state.phase = "interlude";
+      state.interlude = 1.5;
+      showBanner("第 " + state.wave + " 波已过");
+    }
+  }
+
+  function updateAi(dt) {
+    const side = state.foe;
+    side.aiWait -= dt;
+    if (side.aiWait > 0) return;
+    side.aiWait = 0.55 + rand() * 0.45;
+    aiAct(side);
+  }
+
+  function emptyCells(side) {
+    const list = [];
+    for (let r = 0; r < D.ROWS; r++) {
+      for (let c = D.GRID_C0; c <= D.GRID_C1; c++) {
+        if (canPlaceCell(side, c, r, 0)) list.push({ col: c, row: r });
       }
     }
+    return list;
   }
 
-  function updateFx(dt) {
-    state.beams.forEach((b) => { b.life -= dt; });
-    state.beams = state.beams.filter((b) => b.life > 0);
-    state.floaters.forEach((f) => {
-      f.life -= dt;
-      f.y -= 22 * dt;
+  function lockedCells(side) {
+    const list = [];
+    for (let r = 0; r < D.ROWS; r++) {
+      for (let c = D.GRID_C0; c <= D.GRID_C1; c++) {
+        if (side.cells[r][c].locked) list.push({ col: c, row: r });
+      }
+    }
+    return list;
+  }
+
+  function aiAct(side) {
+    // merge identical soldiers on board
+    for (let i = 0; i < side.units.length; i++) {
+      const a = side.units[i];
+      if (a.kind !== "soldier") continue;
+      const b = side.units.find((u) => u.uid !== a.uid && sameSoldier(a, u));
+      if (b) {
+        moveUnit(side, a, b.col, b.row);
+        return;
+      }
+    }
+    // place tray
+    for (let i = 0; i < side.tray.length; i++) {
+      const piece = side.tray[i];
+      if (!piece) continue;
+      if (piece.kind === "shovel") {
+        const locks = lockedCells(side);
+        if (locks.length) {
+          const spot = locks[0];
+          if (placePiece(side, piece, spot.col, spot.row)) {
+            side.tray[i] = null;
+            return;
+          }
+        }
+        continue;
+      }
+      if (piece.kind === "soldier") {
+        const mate = side.units.find((u) => sameSoldier(piece, u));
+        if (mate && placePiece(side, piece, mate.col, mate.row)) {
+          side.tray[i] = null;
+          return;
+        }
+      }
+      if (piece.kind === "frag") {
+        const partner = findPartnerSpot(side, piece);
+        if (partner && placePiece(side, piece, partner.col, partner.row)) {
+          side.tray[i] = null;
+          return;
+        }
+      }
+      const empties = emptyCells(side);
+      if (empties.length) {
+        const spot = empties[randInt(empties.length)];
+        if (placePiece(side, piece, spot.col, spot.row)) {
+          side.tray[i] = null;
+          return;
+        }
+      }
+    }
+    if (trayFree(side).length && side.peaches >= summonCost(side)) {
+      doSummon(side);
+      return;
+    }
+    if (side.hp < side.maxHp * 0.55 && side.items.peach > 0) useItem(side, "peach");
+    else if (enemiesOf("foe").length > 6 && side.items.arms > 0) useItem(side, "arms");
+  }
+
+  function findPartnerSpot(side, piece) {
+    const incoming = { kind: "frag", char: piece.char, fragGun: !!piece.fragGun };
+    const frags = side.units.filter((u) => u.kind === "frag");
+    for (let i = 0; i < frags.length; i++) {
+      const a = frags[i];
+      const rights = [[1, 0], [0, 1]];
+      for (let d = 0; d < rights.length; d++) {
+        if (generalByChars(a, incoming)) {
+          const col = a.col + rights[d][0];
+          const row = a.row + rights[d][1];
+          if (canPlaceCell(side, col, row, 0)) return { col: col, row: row };
+        }
+        if (generalByChars(incoming, a)) {
+          const col = a.col - rights[d][0];
+          const row = a.row - rights[d][1];
+          if (canPlaceCell(side, col, row, 0)) return { col: col, row: row };
+        }
+      }
+    }
+    return null;
+  }
+
+  function useItem(side, id) {
+    if (!canAct() || !side || side.items[id] <= 0) return false;
+    side.items[id] -= 1;
+    if (id === "peach") {
+      side.hp = Math.min(side.maxHp, side.hp + 4);
+      const p = basePos(side.id);
+      floatText(p.x, p.y - 16, "+4", "#9be07a", 14);
+    } else if (id === "arms") {
+      side.speedUntil = state.time + 6;
+      const p = basePos(side.id);
+      floatText(p.x, p.y - 20, "加速", "#7dcea0", 14);
+    } else if (id === "talisman") {
+      side.freezeUntil = state.time + 3.2;
+    } else if (id === "bell") {
+      side.rageUntil = state.time + 5;
+      side.units.forEach((u) => { u.sleep = false; u.cooldown = 0; });
+    } else if (id === "fruit") {
+      side.peaches += 12;
+      if (side.id === "player") bumpPeach();
+    }
+    if (side.id === "player") {
+      A.click();
+      showToast(D.ITEMS[id].name + "：" + D.ITEMS[id].desc);
+    }
+    syncHud();
+    return true;
+  }
+
+  function doMiaoshou() {
+    if (!canAct()) return;
+    if (state.miaoshouCd > 0) {
+      showToast("妙手仙人尚在歇息");
+      return;
+    }
+    const side = state.player;
+    let changed = 0;
+    side.tray.forEach((p, i) => {
+      if (!p) return;
+      side.tray[i] = rollPiece(side);
+      changed += 1;
     });
-    state.floaters = state.floaters.filter((f) => f.life > 0);
-    state.particles.forEach((p) => {
-      p.life -= dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 30 * dt;
+    if (!changed) {
+      showToast("卷轴是空的，先召唤");
+      return;
+    }
+    state.miaoshouCd = 9;
+    A.summon();
+    showToast("妙手仙人重随了卷轴");
+    syncHud();
+  }
+
+  function missingChar(side, g) {
+    const have = {};
+    side.units.forEach((u) => {
+      if (u.kind === "frag") have[u.char + (u.fragGun ? "*" : "")] = true;
     });
-    state.particles = state.particles.filter((p) => p.life > 0);
-    state.units.forEach((u) => {
-      if (u.pop > 0) u.pop -= dt;
-      const cell = state.cells[u.row] && state.cells[u.row][u.col];
-      u.blessed = !!(cell && cell.type === "bless");
+    side.tray.forEach((p) => {
+      if (p && p.kind === "frag") have[p.char + (p.fragGun ? "*" : "")] = true;
     });
-    if (state.shake > 0) state.shake -= dt;
-    if (bannerTimer > 0) {
-      bannerTimer -= dt;
-      if (bannerTimer <= 0) el.banner.classList.add("hidden");
+    const aKey = g.a + (g.needsFragGun ? "*" : "");
+    const bKey = g.b;
+    if (!have[aKey]) return { char: g.a, fragGun: !!g.needsFragGun };
+    if (!have[bKey]) return { char: g.b, fragGun: false };
+    return { char: g.a, fragGun: !!g.needsFragGun };
+  }
+
+  function recruitGeneral(key) {
+    if (!canAct()) return false;
+    const side = state.player;
+    const g = D.GENERALS[key];
+    if (!g) return false;
+    if (side.fengshen <= 0) {
+      showToast("封神榜次数用尽");
+      return false;
+    }
+    const free = trayFree(side);
+    if (!free.length) {
+      showToast("卷轴已满");
+      return false;
+    }
+    const miss = missingChar(side, g);
+    side.tray[free[0]] = { kind: "frag", char: miss.char, level: 1, fragGun: !!miss.fragGun };
+    side.fengshen -= 1;
+    A.general();
+    showToast("封神榜赐下「" + miss.char + "」");
+    renderFengshen();
+    syncHud();
+    return true;
+  }
+
+  function renderFengshen() {
+    el.fengshenList.innerHTML = "";
+    el.fengshenHint.textContent = "剩余榜文 " + state.player.fengshen + " 次。点选神将，把所缺之字送入卷轴。";
+    Object.keys(D.GENERALS).forEach((key) => {
+      const g = D.GENERALS[key];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.general = key;
+      btn.innerHTML = "<strong>" + g.name + "</strong><span>" + g.a + " + " + g.b + " · " + g.skill + "</span>";
+      btn.disabled = state.player.fengshen <= 0;
+      btn.addEventListener("click", function () { recruitGeneral(key); });
+      el.fengshenList.appendChild(btn);
+    });
+  }
+
+  function finish(won, reason) {
+    if (!state || state.ended) return;
+    state.ended = true;
+    state.won = won;
+    state.phase = won ? "victory" : "defeat";
+    drag = null;
+    hideGhost();
+    el.end.classList.remove("hidden");
+    if (won) {
+      el.endTitle.textContent = reason === "foe" ? "攻破对岸" : "守住花果山";
+      el.endBody.textContent = reason === "foe"
+        ? "对方基地被猴群踏破，这一局你胜了。"
+        : "十二波猴群已过，桃园仍在。";
+      A.win();
+    } else {
+      el.endTitle.textContent = "桃园失守";
+      el.endBody.textContent = "猴子冲垮了基地。你守到第 " + Math.max(1, state.wave) + " 波。";
+      A.lose();
     }
   }
 
-  function floatText(x, y, text, color, size) {
-    if (!state) return;
-    state.floaters.push({ x: x, y: y, text: text, color: color, size: size, life: 0.8, maxLife: 0.8 });
-    if (state.floaters.length > 40) state.floaters.shift();
+  function canAct() {
+    return state && !state.ended && (state.phase === "combat" || state.phase === "interlude");
   }
 
-  function burst(x, y, color, n) {
-    if (!state) return;
-    for (let i = 0; i < n; i++) {
-      const a = rand() * Math.PI * 2;
-      const sp = 30 + rand() * 70;
-      state.particles.push({
-        x: x, y: y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 20,
-        r: 1.5 + rand() * 2.2,
-        color: color,
-        life: 0.35 + rand() * 0.25,
-        maxLife: 0.6,
-      });
-    }
-    if (state.particles.length > 180) state.particles.splice(0, state.particles.length - 180);
+  function bumpPeach() {
+    el.peachBox.classList.remove("bump");
+    void el.peachBox.offsetWidth;
+    el.peachBox.classList.add("bump");
   }
 
   function showBanner(text) {
     el.banner.textContent = text;
     el.banner.classList.remove("hidden");
-    bannerTimer = 1.15;
+    bannerTimer = 1.1;
   }
 
-  function setStatus(text) {
-    el.status.textContent = text;
+  function showToast(text) {
+    el.toast.textContent = text;
+    el.toast.classList.remove("hidden");
+    toastTimer = 1.6;
   }
-
-  function canAct() {
-    return state && (state.phase === "prep" || state.phase === "combat" || state.phase === "interlude");
-  }
-
-  let hudSig = "";
 
   function syncHud() {
     if (!state) return;
-    el.incense.textContent = String(state.incense);
-    el.summonCost.textContent = String(summonCost());
-    el.digCost.textContent = String(digCost());
-    if (state.phase === "buff" && state.wave === 0) {
-      el.wave.textContent = state.mode === "endless" ? "无尽 · 待选机缘" : "待选机缘";
-    } else if (state.phase === "buff") {
-      el.wave.textContent = (state.mode === "endless" ? "无尽 · " : "") + "第 " + state.wave + " 波后 · 机缘";
-    } else if (state.phase === "prep") {
-      el.wave.textContent = state.mode === "endless" ? "无尽 · 布阵" : "布阵 · 第 1 波将至";
-    } else if (state.mode === "endless") {
-      el.wave.textContent = "无尽 · 第 " + Math.max(1, state.wave) + " 波";
-    } else {
-      el.wave.textContent = "第 " + Math.max(1, state.wave) + " / " + D.NORMAL_WAVES + " 波";
-    }
+    el.peach.textContent = String(state.player.peaches);
+    el.summonCost.textContent = String(summonCost(state.player));
+    el.wave.textContent = "第" + Math.max(1, state.wave) + "波";
+    el.fengshenBadge.textContent = String(state.player.fengshen);
+    el.summon.disabled = !canAct() || state.player.peaches < summonCost(state.player) || trayFree(state.player).length === 0;
+    el.miaoshou.disabled = !canAct() || state.miaoshouCd > 0;
+    el.fengshen.disabled = !canAct();
+    Object.keys(state.player.items).forEach((id) => {
+      const btn = document.getElementById("item-" + id);
+      if (!btn) return;
+      btn.querySelector("em").textContent = String(state.player.items[id]);
+      btn.disabled = !canAct() || state.player.items[id] <= 0;
+    });
+    renderTray();
+  }
 
-    const sig = state.hearts + "|" + state.buffs.join(",");
-    if (sig !== hudSig) {
-      hudSig = sig;
-      el.hearts.innerHTML = "";
-      for (let i = 0; i < 3; i++) {
-        const span = document.createElement("span");
-        span.className = "heart";
-        span.innerHTML = '<svg viewBox="0 0 18 16" width="18" height="16"><path d="M9 14 C2 9 1 4 5 2.5 C7 1.7 8.4 3 9 4.2 C9.6 3 11 1.7 13 2.5 C17 4 16 9 9 14 Z" fill="' + (i < state.hearts ? "#e23b45" : "#5c5458") + '"/></svg>';
-        el.hearts.appendChild(span);
+  function renderTray() {
+    const sig = state.player.tray.map((p) => p ? [p.kind, p.char, p.level, p.fragGun ? 1 : 0].join(":") : "-").join("|");
+    if (sig === traySig && el.tray.childElementCount === D.TRAY_SIZE) return;
+    traySig = sig;
+    el.tray.innerHTML = "";
+    state.player.tray.forEach((piece, i) => {
+      const slot = document.createElement("div");
+      slot.className = "slot" + (piece ? " filled" : "");
+      slot.dataset.slot = String(i);
+      if (piece) {
+        if (piece.kind === "frag") slot.classList.add("frag");
+        if (piece.kind === "shovel") slot.classList.add("shovel");
+        slot.innerHTML = '<span class="ch">' + (piece.kind === "shovel" ? "铲" : piece.char) + "</span>" +
+          (piece.kind === "soldier" ? '<span class="lv">' + piece.level + "</span>" : "");
       }
-
-      el.pills.innerHTML = "";
-      state.buffs.forEach((id) => {
-        const def = D.BUFFS.find((b) => b.id === id);
-        if (!def) return;
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "pill";
-        b.textContent = def.name;
-        b.addEventListener("click", function () { setStatus(def.name + "：" + def.desc); });
-        el.pills.appendChild(b);
-      });
-    }
-
-    const fighting = state.phase === "combat";
-    const left = state.spawnQueue.length + state.enemies.length;
-    const total = Math.max(1, state.waveTotal);
-    el.bar.style.width = fighting ? Math.round((1 - left / total) * 100) + "%" : "0%";
-
-    const acting = canAct();
-    el.summon.disabled = !acting || state.incense < summonCost() || emptyCells().length === 0;
-    el.dig.disabled = !acting || state.incense < digCost();
-    el.dig.classList.toggle("active", !!state.digMode);
-    el.fight.classList.toggle("hidden", state.phase !== "prep");
+      el.tray.appendChild(slot);
+    });
   }
 
   function resize() {
@@ -1126,91 +1031,331 @@
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pad = 8;
-    const gap = 3;
-    const cs = Math.floor(Math.min(
-      (w - pad * 2 - gap * (D.COLS - 1)) / D.COLS,
-      (h - pad * 2 - gap * (D.ROWS - 1)) / D.ROWS
-    ));
-    const gridW = D.COLS * cs + gap * (D.COLS - 1);
-    const gridH = D.ROWS * cs + gap * (D.ROWS - 1);
+    const cs = Math.floor(Math.min((w - 8) / D.COLS, (h - 18) / (D.ROWS * 2 + 0.7)));
+    const gridW = D.COLS * cs;
+    const gridH = D.ROWS * cs;
+    const river = Math.max(16, Math.floor(cs * 0.62));
+    const totalH = gridH * 2 + river;
     layout = {
       w: w,
       h: h,
-      cs: Math.max(28, cs),
-      gap: gap,
+      cs: Math.max(22, cs),
       ox: Math.floor((w - gridW) / 2),
-      oy: Math.floor((h - gridH) / 2),
+      oppOy: Math.floor((h - totalH) / 2),
+      riverY: 0,
+      playerOy: 0,
+      riverH: river,
     };
-    path = [];
-    const first = R.cellCenter(layout, D.ROUTE[0][0], D.ROUTE[0][1]);
-    path.push({ x: first.x, y: first.y - layout.cs * 0.7 });
-    D.ROUTE.forEach((pt) => path.push(R.cellCenter(layout, pt[0], pt[1])));
+    layout.riverY = layout.oppOy + gridH;
+    layout.playerOy = layout.riverY + river;
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, layout.h);
+    g.addColorStop(0, "#e7e2c6");
+    g.addColorStop(1, "#ddd4b0");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, layout.w, layout.h);
+
+    ctx.fillStyle = "rgba(120, 140, 90, 0.18)";
+    ctx.beginPath();
+    ctx.moveTo(0, layout.h * 0.08);
+    ctx.quadraticCurveTo(layout.w * 0.25, layout.h * 0.02, layout.w * 0.5, layout.h * 0.07);
+    ctx.quadraticCurveTo(layout.w * 0.78, layout.h * 0.12, layout.w, layout.h * 0.05);
+    ctx.lineTo(layout.w, 0);
+    ctx.lineTo(0, 0);
+    ctx.fill();
+
+    ctx.fillStyle = "#9aaf78";
+    ctx.fillRect(0, 0, layout.w, 8);
+    ctx.fillRect(0, layout.h - 8, layout.w, 8);
+  }
+
+  function drawSide(side) {
+    for (let r = 0; r < D.ROWS; r++) {
+      for (let c = 0; c < D.COLS; c++) {
+        const cell = side.cells[r][c];
+        const o = cellOrigin(side.id, c, r);
+        const cs = layout.cs;
+        if (cell.path) {
+          ctx.fillStyle = "#c4b48a";
+          ctx.fillRect(o.x, o.y, cs, cs);
+          ctx.fillStyle = "rgba(90, 70, 40, 0.12)";
+          ctx.fillRect(o.x + 3, o.y + cs * 0.45, cs - 6, 2);
+        } else if (cell.locked) {
+          ctx.fillStyle = "#8fa56e";
+          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(50, 70, 40, 0.35)";
+          ctx.stroke();
+          ctx.fillStyle = "rgba(236, 244, 214, 0.9)";
+          ctx.font = "700 " + Math.floor(cs * 0.42) + "px " + FONT;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("+", o.x + cs / 2, o.y + cs / 2 + 1);
+        } else {
+          ctx.fillStyle = "#d5ddb8";
+          roundRect(o.x + 2, o.y + 2, cs - 4, cs - 4, 4);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(90, 110, 70, 0.35)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    side.units.forEach((unit) => {
+      if (drag && drag.kind === "board" && drag.uid === unit.uid) return;
+      drawUnit(side, unit);
+    });
+    // paths sit above the paper but under units already drawn; redraw path ink after tiles
+    for (let r = 0; r < D.ROWS; r++) {
+      [0, D.COLS - 1].forEach((c) => {
+        const o = cellOrigin(side.id, c, r);
+        ctx.fillStyle = "rgba(120, 104, 70, 0.08)";
+        ctx.fillRect(o.x + 2, o.y + 2, layout.cs - 4, layout.cs - 4);
+      });
+    }
+
+    drawBase(side);
+    if (state.time < side.speedUntil) {
+      const p = cellCenter(side.id, 3, 1);
+      ctx.fillStyle = "#3f8f62";
+      ctx.font = "700 12px " + FONT;
+      ctx.textAlign = "center";
+      ctx.fillText("加速", p.x, p.y - layout.cs * 0.7);
+    }
+  }
+
+  function drawUnit(side, unit) {
+    const cs = layout.cs;
+    const scale = unit.pop > 0 ? 1 + unit.pop * 0.25 : 1;
+    const parts = unit.kind === "general"
+      ? [
+          { col: unit.col, row: unit.row, char: D.GENERALS[unit.key].a },
+          { col: unit.col2, row: unit.row2, char: D.GENERALS[unit.key].b },
+        ]
+      : [{ col: unit.col, row: unit.row, char: unit.char }];
+
+    parts.forEach((part, idx) => {
+      const o = cellOrigin(side.id, part.col, part.row);
+      const x = o.x + 3;
+      const y = o.y + 3;
+      const w = cs - 6;
+      const h = cs - 6;
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+
+      let fill = "#fffaf0";
+      let stroke = "#6d6754";
+      let ink = "#24261f";
+      if (unit.kind === "frag") {
+        fill = "#fff4cc";
+        stroke = "#b8860b";
+        ink = "#8a5a10";
+      } else if (unit.kind === "general") {
+        const g = D.GENERALS[unit.key];
+        fill = "#fff8e8";
+        stroke = g.color;
+        ink = g.color;
+      }
+      roundRect(x, y, w, h, 6);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = unit.kind === "general" ? 2.4 : 1.6;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+
+      ctx.fillStyle = ink;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 " + Math.floor(cs * 0.5) + "px " + FONT;
+      ctx.fillText(part.char, x + w / 2, y + h / 2 + 1);
+
+      if (idx === parts.length - 1 && unit.kind !== "frag") {
+        ctx.fillStyle = "#5a4a20";
+        ctx.font = "800 " + Math.max(9, Math.floor(cs * 0.22)) + "px " + FONT;
+        ctx.textAlign = "right";
+        ctx.fillText(String(unit.level), x + w - 3, y + 9);
+      }
+
+      if (idx === 0 && unit.sleep && unit.kind !== "frag") {
+        ctx.fillStyle = "#6a7a88";
+        ctx.font = "800 " + Math.max(10, Math.floor(cs * 0.28)) + "px " + FONT;
+        ctx.textAlign = "left";
+        ctx.fillText("Z", x + 2, y + 2);
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawBase(side) {
+    const p = basePos(side.id);
+    const cs = layout.cs;
+    const ratio = Math.max(0, side.hp / side.maxHp);
+    const danger = side.hp / side.maxHp <= 0.4 || side.hurt > 0;
+    const hx = side.id === "player" ? p.x : p.x;
+    const hy = side.id === "player"
+      ? (layout.playerOy + D.ROWS * layout.cs + 2)
+      : (layout.oppOy - 2);
+    ctx.fillStyle = "#e23b45";
+    ctx.beginPath();
+    ctx.moveTo(hx, hy + 5);
+    ctx.bezierCurveTo(hx - 8, hy - 2, hx - 7, hy - 9, hx, hy - 4);
+    ctx.bezierCurveTo(hx + 7, hy - 9, hx + 8, hy - 2, hx, hy + 5);
+    ctx.fill();
+    const bw = cs * 1.15;
+    const bx = side.id === "player" ? hx - bw - 10 : hx + 10;
+    const by = hy - 3;
+    ctx.fillStyle = "rgba(40, 30, 24, 0.45)";
+    roundRect(bx, by, bw, 7, 3);
+    ctx.fill();
+    ctx.fillStyle = danger ? "#e25b4a" : "#7dcea0";
+    roundRect(bx, by, Math.max(0, bw * ratio), 7, 3);
+    ctx.fill();
+    if (danger) {
+      ctx.fillStyle = "#d23b3b";
+      ctx.font = "800 13px " + FONT;
+      ctx.textAlign = "center";
+      ctx.fillText("危机", hx, hy + (side.id === "player" ? -14 : 18));
+    }
+  }
+
+  function drawEnemy(enemy) {
+    const p = pathPoint(enemy.side, enemy.path, enemy.t);
+    const cs = layout.cs;
+    const bob = Math.sin(state.time * 8 + enemy.id) * 1.2;
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+    ctx.fillStyle = enemy.flash > 0 ? "#fff" : (enemy.boss ? "#6a4030" : "#5c5648");
+    ctx.font = "800 " + Math.floor(cs * (enemy.boss ? 0.52 : 0.42)) + "px " + FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(enemy.boss ? "猿" : "猴", 0, 0);
+    const bw = cs * 0.7;
+    const ratio = Math.max(0, enemy.hp / enemy.maxHp);
+    ctx.fillStyle = "rgba(20, 12, 12, 0.4)";
+    ctx.fillRect(-bw / 2, -cs * 0.38, bw, 3);
+    ctx.fillStyle = enemy.boss ? "#f0c14b" : "#e25b4a";
+    ctx.fillRect(-bw / 2, -cs * 0.38, bw * ratio, 3);
+    ctx.restore();
+  }
+
+  function drawPreview() {
+    const fake = makeSide("player");
+    const foe = makeSide("foe");
+    // preview uses a tiny stub so drawSide can read cells; units stay empty
+    const saved = state;
+    state = { time: 0, player: fake, foe: foe, enemies: [], shots: [], fx: [], floaters: [] };
+    drawSide(foe);
+    ctx.fillStyle = "#7ec8c4";
+    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
+    drawSide(fake);
+    state = saved;
   }
 
   function draw() {
     if (!layout) return;
-    const t = state ? state.time : performance.now() / 1000;
-    ctx.save();
-    if (state && state.shake > 0) {
-      ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+    ctx.clearRect(0, 0, layout.w, layout.h);
+    drawBackground();
+    if (!state) {
+      drawPreview();
+      return;
     }
-    R.drawBackground(ctx, layout.w, layout.h, t);
 
-    if (state) {
-      for (let r = 0; r < D.ROWS; r++) {
-        for (let c = 0; c < D.COLS; c++) {
-          const cell = state.cells[r][c];
-          const o = R.cellOrigin(layout, c, r);
-          if (cell.type === "path") R.drawPath(ctx, o.x, o.y, layout.cs);
-          else if (cell.type === "locked") R.drawBrick(ctx, o.x, o.y, layout.cs, true);
-          else if (cell.type === "bless") R.drawBless(ctx, o.x, o.y, layout.cs, t);
-          else if (cell.type === "base") R.drawPath(ctx, o.x, o.y, layout.cs);
-          else R.drawBrick(ctx, o.x, o.y, layout.cs, false);
+    drawSide(state.foe);
+    ctx.fillStyle = "#7ec8c4";
+    ctx.fillRect(0, layout.riverY, layout.w, layout.riverH);
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.fillRect(0, layout.riverY + 2, layout.w, 2);
+    drawSide(state.player);
 
-          if (state.digMode && cell.type === "locked") {
-            ctx.strokeStyle = "rgba(255, 224, 138, 0.9)";
-            ctx.lineWidth = 2;
-            R.roundRect(ctx, o.x + 2, o.y + 2, layout.cs - 4, layout.cs - 4, 8);
-            ctx.stroke();
-          }
-        }
-      }
+    state.enemies.forEach(drawEnemy);
+    state.shots.forEach((p) => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.ang || 0);
+      ctx.strokeStyle = p.style === "arrow" ? "#3d4634" : "#e36b8a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+      ctx.restore();
+    });
+    state.fx.forEach((f) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.strokeStyle = "#3d4634";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+    state.floaters.forEach((f) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = f.color || "#fff6d8";
+      ctx.font = "800 " + (f.size || 13) + "px " + FONT;
+      ctx.textAlign = "center";
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    });
+  }
 
-      const selected = state.units.find((u) => u.uid === selectedUid);
-      const showRange = state.phase === "prep" || state.phase === "combat" || state.phase === "interlude" || state.phase === "paused";
-      if (showRange && selected && selected.kind !== "fragment") {
-        const st = statsOf(selected);
-        if (st) R.drawRange(ctx, layout, selected, st.range);
-      }
-
-      const base = R.cellCenter(layout, 5, 7);
-      R.drawPavilion(ctx, base.x, base.y, layout.cs, state.hearts, t);
-
-      state.units.forEach((unit) => {
-        if (drag && drag.uid === unit.uid) return;
-        const scale = unit.pop > 0 ? 1 + unit.pop * 0.45 : 1;
-        R.drawUnit(ctx, unit, layout, t, { scale: scale });
-      });
-
-      state.enemies.forEach((enemy) => {
-        R.drawEnemy(ctx, enemy, enemyPos(enemy), state.time);
-      });
-      state.beams.forEach((b) => R.drawBeam(ctx, b));
-      state.projectiles.forEach((p) => R.drawProjectile(ctx, p));
-      state.particles.forEach((p) => R.drawParticle(ctx, p));
-      state.floaters.forEach((f) => R.drawFloater(ctx, f));
-
-      if (drag) {
-        const ghost = Object.assign({}, drag.unit, { col: 0, row: 0 });
-        ctx.save();
-        ctx.translate(drag.x - layout.cs / 2, drag.y - layout.cs / 2);
-        const fakeLayout = { ox: 0, oy: 0, cs: layout.cs, gap: 0 };
-        R.drawUnit(ctx, ghost, fakeLayout, t, { scale: 1.08, alpha: 0.92 });
-        ctx.restore();
-      }
+  function updateFx(dt) {
+    state.fx.forEach((f) => { f.life -= dt; });
+    state.fx = state.fx.filter((f) => f.life > 0);
+    state.floaters.forEach((f) => {
+      f.life -= dt;
+      f.y -= 22 * dt;
+    });
+    state.floaters = state.floaters.filter((f) => f.life > 0);
+    [state.player, state.foe].forEach((side) => {
+      if (side.hurt > 0) side.hurt -= dt;
+      side.units.forEach((u) => { if (u.pop > 0) u.pop -= dt; });
+    });
+    if (state.miaoshouCd > 0) state.miaoshouCd -= dt;
+    if (bannerTimer > 0) {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0) el.banner.classList.add("hidden");
     }
-    ctx.restore();
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) el.toast.classList.add("hidden");
+    }
+  }
+
+  function floatText(x, y, text, color, size) {
+    if (!state) return;
+    state.floaters.push({ x: x, y: y, text: text, color: color, size: size, life: 0.75, maxLife: 0.75 });
+    if (state.floaters.length > 36) state.floaters.shift();
+  }
+
+  function burst(x, y, color, n) {
+    if (!state) return;
+    for (let i = 0; i < n; i++) {
+      state.fx.push({
+        kind: "dot",
+        x1: x, y1: y, x2: x, y2: y,
+        life: 0.2, maxLife: 0.2,
+      });
+    }
   }
 
   function loop(ts) {
@@ -1219,120 +1364,171 @@
     lastTs = ts;
     dt *= speedMul;
     if (state && !state.ended) {
-      const frozen = state.phase === "buff" || state.phase === "paused" || state.phase === "victory" || state.phase === "defeat";
+      const frozen = state.phase === "paused";
       if (!frozen) {
         state.time += dt;
         updateCombat(dt);
+        if (!state.ended) updateAi(dt);
         updateFx(dt);
         syncHud();
-      } else {
-        updateFx(Math.min(dt, 0.05));
       }
     }
     draw();
     requestAnimationFrame(loop);
   }
 
-  function cellFromPoint(x, y) {
-    if (!layout) return null;
-    const col = Math.floor((x - layout.ox) / (layout.cs + layout.gap));
-    const row = Math.floor((y - layout.oy) / (layout.cs + layout.gap));
-    if (col < 0 || row < 0 || col >= D.COLS || row >= D.ROWS) return null;
-    const o = R.cellOrigin(layout, col, row);
-    if (x < o.x || y < o.y || x > o.x + layout.cs || y > o.y + layout.cs) return null;
-    return { col: col, row: row };
+  function pointerPos(ev) {
+    return { x: ev.clientX, y: ev.clientY };
   }
 
-  function pointerPos(ev) {
+  function canvasPoint(ev) {
     const rect = canvas.getBoundingClientRect();
     return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  }
+
+  function cellFromCanvas(x, y) {
+    if (!layout || !state) return null;
+    const trySide = (sideId) => {
+      const oy = sideId === "player" ? layout.playerOy : layout.oppOy;
+      const col = Math.floor((x - layout.ox) / layout.cs);
+      const visRow = Math.floor((y - oy) / layout.cs);
+      if (col < 0 || col >= D.COLS || visRow < 0 || visRow >= D.ROWS) return null;
+      const row = sideId === "player" ? visRow : (D.ROWS - 1 - visRow);
+      return { side: sideId, col: col, row: row };
+    };
+    return trySide("player") || trySide("foe");
+  }
+
+  function hitInkstone(x, y) {
+    const r = el.inkstone.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+
+  function showGhost(piece, x, y) {
+    if (!ghost) {
+      ghost = document.createElement("div");
+      ghost.id = "ghost";
+      document.body.appendChild(ghost);
+    }
+    ghost.textContent = piece.kind === "shovel" ? "铲" : (piece.char || "");
+    ghost.style.left = x + "px";
+    ghost.style.top = y + "px";
+    ghost.style.display = "flex";
+  }
+
+  function hideGhost() {
+    if (ghost) ghost.style.display = "none";
   }
 
   function onPointerDown(ev) {
     if (!canAct()) return;
     A.unlock();
-    const p = pointerPos(ev);
-    const cell = cellFromPoint(p.x, p.y);
-    if (!cell) return;
-    canvas.setPointerCapture(ev.pointerId);
-    const unit = unitAt(cell.col, cell.row);
-    drag = {
-      pointerId: ev.pointerId,
-      uid: unit ? unit.uid : null,
-      unit: unit,
-      startX: p.x,
-      startY: p.y,
-      x: p.x,
-      y: p.y,
-      moved: false,
-      cell: cell,
-    };
+    const t = ev.target;
+    const slot = t.closest && t.closest(".slot");
+    if (slot && slot.dataset.slot != null) {
+      const i = Number(slot.dataset.slot);
+      const piece = state.player.tray[i];
+      if (!piece) return;
+      drag = { kind: "tray", slot: i, piece: piece, x: ev.clientX, y: ev.clientY, moved: false, sx: ev.clientX, sy: ev.clientY };
+      slot.classList.add("dragging");
+      showGhost(piece, ev.clientX, ev.clientY);
+      ev.preventDefault();
+      return;
+    }
+    if (t === canvas || canvas.contains(t)) {
+      const p = canvasPoint(ev);
+      const cell = cellFromCanvas(p.x, p.y);
+      if (!cell || cell.side !== "player") return;
+      const unit = unitAt(state.player, cell.col, cell.row);
+      if (!unit) return;
+      drag = {
+        kind: "board",
+        uid: unit.uid,
+        piece: unit,
+        x: ev.clientX,
+        y: ev.clientY,
+        moved: false,
+        sx: ev.clientX,
+        sy: ev.clientY,
+      };
+      canvas.setPointerCapture(ev.pointerId);
+      showGhost(unit.kind === "general" ? { char: D.GENERALS[unit.key].name } : unit, ev.clientX, ev.clientY);
+    }
   }
 
   function onPointerMove(ev) {
-    if (!drag || drag.pointerId !== ev.pointerId) return;
-    const p = pointerPos(ev);
-    drag.x = p.x;
-    drag.y = p.y;
-    if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 8) drag.moved = true;
+    if (!drag) return;
+    drag.x = ev.clientX;
+    drag.y = ev.clientY;
+    if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 7) drag.moved = true;
+    showGhost(drag.piece.kind === "general" ? { char: D.GENERALS[drag.piece.key].name } : drag.piece, ev.clientX, ev.clientY);
+    el.inkstone.classList.toggle("hot", hitInkstone(ev.clientX, ev.clientY));
   }
 
   function onPointerUp(ev) {
-    if (!drag || drag.pointerId !== ev.pointerId) return;
-    const p = pointerPos(ev);
-    const cell = cellFromPoint(p.x, p.y);
+    if (!drag) return;
     const current = drag;
     drag = null;
+    hideGhost();
+    el.inkstone.classList.remove("hot");
+    document.querySelectorAll(".slot.dragging").forEach((n) => n.classList.remove("dragging"));
 
-    if (!current.moved) {
-      if (state.digMode && cell && state.cells[cell.row][cell.col].type === "locked") {
-        doDig(cell.col, cell.row);
-        return;
-      }
-      if (current.unit) {
-        selectedUid = current.unit.uid;
-        describeUnit(current.unit);
-      } else if (cell && state.cells[cell.row][cell.col].type === "locked") {
-        setStatus("先点「挖地」，再点这块未开垦的土地");
+    const side = state.player;
+    if (hitInkstone(ev.clientX, ev.clientY)) {
+      if (current.kind === "tray") {
+        side.tray[current.slot] = null;
+        showToast("已弃入砚台");
       } else {
-        selectedUid = null;
+        const unit = unitByUid(side, current.uid);
+        if (unit) discardUnit(side, unit);
       }
+      syncHud();
       return;
     }
 
-    if (!current.unit || !cell) {
-      setStatus("拖到空地或相同的兵牌上");
+    const rect = canvas.getBoundingClientRect();
+    const cell = cellFromCanvas(ev.clientX - rect.left, ev.clientY - rect.top);
+    if (!cell || cell.side !== "player") {
+      if (current.moved) showToast("拖到己方空格、相同兵牌或砚台");
+      syncHud();
       return;
     }
-    const live = state.units.find((u) => u.uid === current.unit.uid);
-    if (!live) return;
-    resolveDrop(live, cell.col, cell.row);
+
+    if (current.kind === "tray") {
+      const piece = side.tray[current.slot];
+      if (piece && placePiece(side, piece, cell.col, cell.row)) {
+        side.tray[current.slot] = null;
+      } else if (piece && piece.kind === "shovel") {
+        showToast("铲子要拖到带＋的锁格");
+      } else {
+        showToast("这里放不下");
+      }
+    } else {
+      const unit = unitByUid(side, current.uid);
+      if (unit) {
+        if (!current.moved) {
+          showToast(describe(unit));
+        } else if (!moveUnit(side, unit, cell.col, cell.row)) {
+          showToast("这里放不下");
+        }
+      }
+    }
     syncHud();
   }
 
-  function describeUnit(unit) {
-    if (unit.kind === "fragment") {
-      const def = D.FRAGMENTS[unit.key];
-      const mate = D.FRAGMENTS[def.pair];
-      setStatus("神字「" + def.char + "」：与「" + mate.char + "」相合，请出" + D.GENERALS[def.general].name);
-      return;
+  function describe(unit) {
+    if (unit.kind === "frag") return "神将字「" + unit.char + "」，按名字顺序相邻摆放";
+    if (unit.kind === "general") {
+      const g = D.GENERALS[unit.key];
+      return g.name + " " + unit.level + "级 · " + g.skill;
     }
-    const st = statsOf(unit);
-    const name = unit.kind === "general" ? D.GENERALS[unit.key].name : D.SOLDIERS[unit.key].name;
-    const bless = unit.blessed ? " · 福地加持" : "";
-    setStatus(name + " " + unit.level + "级 · 伤害 " + Math.round(st.dmg) + bless);
-  }
-
-  function showGameChrome(on) {
-    el.hud.classList.toggle("hidden", !on);
-    el.dock.classList.toggle("hidden", !on);
+    const def = D.SOLDIERS[unit.key];
+    return def.name + " " + unit.level + "级";
   }
 
   function hideAllScreens() {
-    el.menu.classList.add("hidden");
     el.help.classList.add("hidden");
-    el.codex.classList.add("hidden");
-    el.buff.classList.add("hidden");
+    el.fengshenScreen.classList.add("hidden");
     el.pause.classList.add("hidden");
     el.end.classList.add("hidden");
   }
@@ -1340,35 +1536,16 @@
   function goMenu() {
     state = null;
     drag = null;
-    selectedUid = null;
+    hideGhost();
     hideAllScreens();
-    showGameChrome(false);
     el.menu.classList.remove("hidden");
     el.banner.classList.add("hidden");
-    refreshMenuBest();
     resize();
   }
 
-  function renderCodex() {
-    el.codexList.innerHTML = "";
-    Object.keys(D.GENERALS).forEach((key) => {
-      const g = D.GENERALS[key];
-      const known = !!save.codex[key];
-      const item = document.createElement("div");
-      item.className = "codex-item" + (known ? "" : " locked");
-      item.innerHTML = known
-        ? "<strong>" + g.name + "</strong><span>" + g.recipe + " · " + g.blurb + "</span>"
-        : "<strong>尚未请出</strong><span>合成对应神字后记入图鉴</span>";
-      el.codexList.appendChild(item);
-    });
-  }
-
   function bind() {
-    document.getElementById("btn-normal").addEventListener("click", function () {
-      A.unlock(); A.click(); newRun("normal");
-    });
-    document.getElementById("btn-endless").addEventListener("click", function () {
-      A.unlock(); A.click(); newRun("endless");
+    document.getElementById("btn-start").addEventListener("click", function () {
+      A.unlock(); A.click(); newRun();
     });
     document.getElementById("btn-help").addEventListener("click", function () {
       A.click();
@@ -1378,35 +1555,33 @@
     document.getElementById("btn-help-close").addEventListener("click", function () {
       A.click();
       el.help.classList.add("hidden");
-      if (helpFrom === "pause") el.pause.classList.remove("hidden");
     });
-    document.getElementById("btn-codex").addEventListener("click", function () {
-      A.click();
-      codexFrom = "menu";
-      renderCodex();
-      el.codex.classList.remove("hidden");
+    el.summon.addEventListener("click", function () {
+      A.unlock();
+      doSummon(state && state.player);
     });
-    document.getElementById("btn-codex-close").addEventListener("click", function () {
+    el.fengshen.addEventListener("click", function () {
+      if (!state) return;
       A.click();
-      el.codex.classList.add("hidden");
+      renderFengshen();
+      el.fengshenScreen.classList.remove("hidden");
     });
-    el.buffConfirm.addEventListener("click", confirmBuff);
-    el.summon.addEventListener("click", function () { A.unlock(); doSummon(); });
-    el.dig.addEventListener("click", function () {
-      if (!canAct()) return;
+    document.getElementById("btn-fengshen-close").addEventListener("click", function () {
       A.click();
-      state.digMode = !state.digMode;
-      setStatus(state.digMode ? "挖地中：点未开垦的土地" : "已取消挖地");
-      syncHud();
+      el.fengshenScreen.classList.add("hidden");
     });
-    el.fight.addEventListener("click", function () {
-      if (!state || state.phase !== "prep") return;
-      A.click();
-      startWave(1);
+    el.miaoshou.addEventListener("click", function () {
+      A.unlock();
+      doMiaoshou();
+    });
+    document.querySelectorAll(".item").forEach((btn) => {
+      btn.addEventListener("click", function () {
+        if (!state) return;
+        useItem(state.player, btn.dataset.item);
+      });
     });
     document.getElementById("btn-pause").addEventListener("click", function () {
       if (!state || state.ended) return;
-      if (state.phase === "buff") return;
       A.click();
       state.prevPhase = state.phase;
       state.phase = "paused";
@@ -1420,93 +1595,152 @@
     });
     document.getElementById("btn-restart-pause").addEventListener("click", function () {
       A.click();
-      newRun(state.mode);
+      newRun();
     });
     document.getElementById("btn-menu-pause").addEventListener("click", function () {
       A.click();
       goMenu();
     });
-    el.retry.addEventListener("click", function () {
+    document.getElementById("btn-retry").addEventListener("click", function () {
       A.click();
-      newRun(state.mode);
-    });
-    el.toEndless.addEventListener("click", function () {
-      A.click();
-      newRun("endless");
+      newRun();
     });
     document.getElementById("btn-menu-end").addEventListener("click", function () {
       A.click();
       goMenu();
     });
-    el.mute.addEventListener("click", function () {
+    el.music.addEventListener("click", function () {
+      save.musicOff = !save.musicOff;
+      A.setMusic(!save.musicOff);
+      persist();
+      syncToggles();
+    });
+    el.sound.addEventListener("click", function () {
       save.mute = !save.mute;
       A.setMuted(save.mute);
-      el.mute.textContent = save.mute ? "静" : "音";
       persist();
+      syncToggles();
       if (!save.mute) A.click();
     });
 
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", function () { drag = null; });
-    canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
-
-    window.addEventListener("resize", resize);
-    window.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && state && !state.ended && state.phase !== "buff" && state.phase !== "paused") {
-        document.getElementById("btn-pause").click();
-      }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", function () {
+      drag = null;
+      hideGhost();
     });
+    canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    window.addEventListener("resize", resize);
   }
 
   function snapshot() {
-    if (!state) {
-      return { phase: "menu", bestEndless: save.bestEndless };
-    }
+    if (!state) return { phase: "menu" };
+    const pack = (side) => ({
+      hp: side.hp,
+      peaches: side.peaches,
+      summonCount: side.summonCount,
+      summonCost: summonCost(side),
+      fengshen: side.fengshen,
+      items: Object.assign({}, side.items),
+      tray: side.tray.map((p) => p ? { kind: p.kind, key: p.key || "", char: p.char, level: p.level, fragGun: !!p.fragGun } : null),
+      units: side.units.map((u) => ({
+        uid: u.uid, kind: u.kind, key: u.key, char: u.char, level: u.level,
+        col: u.col, row: u.row, col2: u.col2, row2: u.row2, sleep: !!u.sleep, fragGun: !!u.fragGun,
+      })),
+      locked: side.cells.flatMap((row, r) => row.map((c, col) => c.locked ? { col: col, row: r } : null).filter(Boolean)),
+      kills: side.kills,
+    });
     return {
       phase: state.phase,
-      mode: state.mode,
       wave: state.wave,
-      hearts: state.hearts,
-      incense: state.incense,
-      summonCost: summonCost(),
-      digCost: digCost(),
-      digMode: state.digMode,
-      buffs: state.buffs.slice(),
-      offered: state.offered.map((b) => b.id),
-      generalsFormed: state.generalsFormed,
-      kills: state.kills,
-      enemies: state.enemies.length,
-      spawnLeft: state.spawnQueue.length,
       ended: state.ended,
-      bestEndless: save.bestEndless,
-      units: state.units.map((u) => ({
-        uid: u.uid, kind: u.kind, key: u.key, level: u.level, col: u.col, row: u.row,
-        weaponTier: u.weaponTier, xp: u.xp, blessed: !!u.blessed,
-      })),
-      cells: state.cells.map((row) => row.map((c) => c.type)),
-      empty: emptyCells(),
-      locked: state.cells.flat().filter((c) => c.type === "locked").map((c) => ({ col: c.col, row: c.row })),
+      won: state.won,
+      time: state.time,
+      enemies: state.enemies.length,
+      playerEnemies: enemiesOf("player").length,
+      foeEnemies: enemiesOf("foe").length,
+      spawnLeft: state.spawnQ.length,
+      miaoshouCd: state.miaoshouCd,
+      player: pack(state.player),
+      foe: pack(state.foe),
     };
   }
 
-  function cellClient(col, row) {
+  function cellClient(sideId, col, row) {
     const rect = canvas.getBoundingClientRect();
-    const c = R.cellCenter(layout, col, row);
+    const c = cellCenter(sideId, col, row);
     return { x: rect.left + c.x, y: rect.top + c.y };
   }
 
-  window.__WK = {
+  function trayClient(slot) {
+    const node = el.tray.querySelector('[data-slot="' + slot + '"]');
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  window.__HG = {
     getState: snapshot,
+    start: newRun,
+    summon: function () { return doSummon(state && state.player); },
+    placeFromTray: function (slot, col, row) {
+      if (!state) return false;
+      const piece = state.player.tray[slot];
+      if (!piece) return false;
+      const ok = placePiece(state.player, piece, col, row);
+      if (ok) state.player.tray[slot] = null;
+      syncHud();
+      return ok;
+    },
+    moveUnit: function (uid, col, row) {
+      if (!state) return false;
+      const unit = unitByUid(state.player, uid);
+      if (!unit) return false;
+      const ok = moveUnit(state.player, unit, col, row);
+      syncHud();
+      return ok;
+    },
+    useItem: function (id) { return state ? useItem(state.player, id) : false; },
+    recruit: recruitGeneral,
+    miaoshou: doMiaoshou,
     cellClient: cellClient,
-    nearPath: function (col, row) { return state ? nearPath(col, row) : false; },
+    trayClient: trayClient,
+    inkstoneClient: function () {
+      const r = el.inkstone.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+    debug: {
+      giveTray: function (piece, slot) {
+        if (!state) return false;
+        const i = slot == null ? trayFree(state.player)[0] : slot;
+        if (i == null || i < 0) return false;
+        state.player.tray[i] = piece;
+        syncHud();
+        return i;
+      },
+      givePeaches: function (n) {
+        if (!state) return;
+        state.player.peaches += n;
+        state.foe.peaches += n;
+        syncHud();
+      },
+      hurt: function (who, n) {
+        if (!state) return;
+        const side = who === "foe" ? state.foe : state.player;
+        side.hp = Math.max(0, side.hp - (n || 1));
+        side.hurt = 0.8;
+        if (side.hp <= 0) finish(who === "foe", who === "foe" ? "foe" : "base");
+        syncHud();
+      },
+      unlock: function (col, row) {
+        if (!state) return;
+        state.player.cells[row][col].locked = false;
+      },
+    },
   };
 
   bind();
   resize();
   requestAnimationFrame(loop);
-
-  // 菜单背后也画一帧空场景，避免画布未就绪。
-  showGameChrome(false);
 })();
