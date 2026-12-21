@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1a1424" />
+  <title>悟空别走</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="brand">悟空别走</div>
+        <div class="incense" id="incense-box">香火 <b id="incense-val">0</b></div>
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="声音">音</button>
+        <button type="button" class="icon-btn" id="btn-pause" aria-label="暂停">停</button>
+      </div>
+      <div class="hud-sub">
+        <div id="wave-label">布阵</div>
+        <div id="hearts" aria-label="山门心数"></div>
+      </div>
+      <div id="buff-pills"></div>
+      <div id="wave-bar" aria-hidden="true"><i id="wave-bar-fill"></i></div>
+    </header>
+
+    <main id="stage">
+      <canvas id="board"></canvas>
+      <div id="banner" class="hidden"></div>
+    </main>
+
+    <footer id="dock" class="hidden">
+      <div id="status-line">拖动相同兵牌可合成升级</div>
+      <div class="dock-actions">
+        <button type="button" id="btn-summon">征召 <small id="summon-cost">12</small></button>
+        <button type="button" id="btn-dig">挖地 <small id="dig-cost">18</small></button>
+        <button type="button" id="btn-fight" class="hidden">迎战</button>
+      </div>
+    </footer>
+
+    <section id="screen-menu" class="overlay menu">
+      <div class="menu-art" aria-hidden="true">
+        <svg viewBox="0 0 320 180" class="menu-svg">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2a2150"/>
+              <stop offset="1" stop-color="#c9844a"/>
+            </linearGradient>
+            <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffe7a3"/>
+              <stop offset="1" stop-color="#e0a12a"/>
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#sky)"/>
+          <path d="M0 118 C40 96 70 128 110 108 C150 88 180 124 230 100 C270 82 300 108 320 96 L320 180 L0 180 Z" fill="#3d4a62"/>
+          <path d="M0 140 C50 124 90 150 140 132 C190 114 240 148 320 128 L320 180 L0 180 Z" fill="#2a3348"/>
+          <circle cx="250" cy="42" r="18" fill="#ffe7b0" opacity="0.9"/>
+          <path d="M46 86 C70 70 92 92 78 108 C60 96 52 104 46 86 Z" fill="#f4efe4" opacity="0.55"/>
+          <path d="M150 58 C176 42 198 64 184 78 C168 68 156 74 150 58 Z" fill="#f4efe4" opacity="0.4"/>
+          <g transform="translate(196 40) rotate(24)">
+            <rect x="0" y="0" width="8" height="92" rx="3" fill="url(#gold)"/>
+            <rect x="-6" y="8" width="20" height="6" rx="2" fill="#f6d27a"/>
+            <rect x="-6" y="74" width="20" height="6" rx="2" fill="#f6d27a"/>
+          </g>
+          <text x="28" y="78" fill="#ffe08a" font-size="42" font-weight="700" font-family="WenQuanYi Micro Hei, sans-serif">悟空</text>
+        </svg>
+      </div>
+      <h1>悟空别走</h1>
+      <p class="tagline">文字合成塔防 · 西行守山门</p>
+      <p class="best" id="menu-best">无尽最高：尚未留下纪录</p>
+      <div class="menu-actions">
+        <button type="button" class="btn primary" id="btn-normal">取经之路</button>
+        <button type="button" class="btn" id="btn-endless">无尽妖山</button>
+        <div class="menu-row">
+          <button type="button" class="btn ghost" id="btn-help">玩法</button>
+          <button type="button" class="btn ghost" id="btn-codex">神将图鉴</button>
+        </div>
+      </div>
+      <p class="menu-foot">拖字合成，请神守关。山门只有三颗心。</p>
+    </section>
+
+    <section id="screen-help" class="overlay panel hidden">
+      <div class="sheet">
+        <h2>玩法</h2>
+        <ol>
+          <li>消耗香火征召兵牌。刀、枪、弓、骑会自动攻击路上的妖怪。</li>
+          <li>把两张相同、同级的兵牌拖到一起，合成升一级。兵牌最高五级。</li>
+          <li>金色神字成对相合，即可请出神将：悟+空为孙悟空，哪+吒为哪吒，八+戒为猪八戒，沙+净为沙悟净，杨+戬为杨戬，唐+藏为唐三藏。</li>
+          <li>神将远强于普通兵牌，同名同级的神将也可再合成，最高三级，三级为金色。</li>
+          <li>妖怪沿路冲向右下山门。每漏过一只扣一颗心，三心皆失则失败。</li>
+          <li>点「挖地」再点未开垦的土地，可腾出空位。挖开的格子有机会成为洞天福地，站在上面的单位升级快一倍。</li>
+          <li>取经之路守住十波即胜。无尽妖山的波次会一直加强，最高波次会记在本机。</li>
+          <li>局中会出现机缘，选择一项加持后点「确定」。</li>
+        </ol>
+        <button type="button" class="btn primary" id="btn-help-close">知道了</button>
+      </div>
+    </section>
+
+    <section id="screen-codex" class="overlay panel hidden">
+      <div class="sheet">
+        <h2>神将图鉴</h2>
+        <div id="codex-list" class="codex-list"></div>
+        <button type="button" class="btn primary" id="btn-codex-close">返回</button>
+      </div>
+    </section>
+
+    <section id="screen-buff" class="overlay hidden">
+      <div class="buff-card-wrap">
+        <p class="buff-kicker">本局机缘</p>
+        <h2>选择一项加持</h2>
+        <div id="buff-choices"></div>
+        <button type="button" class="btn confirm" id="btn-buff-confirm" disabled>确定</button>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="overlay hidden">
+      <div class="sheet narrow">
+        <h2>暂停</h2>
+        <p>妖怪也停在半路。</p>
+        <button type="button" class="btn primary" id="btn-resume">继续</button>
+        <button type="button" class="btn" id="btn-restart-pause">重新开始</button>
+        <button type="button" class="btn ghost" id="btn-menu-pause">返回首页</button>
+      </div>
+    </section>
+
+    <section id="screen-end" class="overlay hidden">
+      <div class="sheet narrow">
+        <h2 id="end-title">山门失守</h2>
+        <p id="end-body"></p>
+        <p id="end-record" class="record hidden"></p>
+        <button type="button" class="btn primary" id="btn-retry">再试一次</button>
+        <button type="button" class="btn hidden" id="btn-to-endless">挑战无尽</button>
+        <button type="button" class="btn ghost" id="btn-menu-end">返回首页</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
